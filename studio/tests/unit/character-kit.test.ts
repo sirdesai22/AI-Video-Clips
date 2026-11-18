@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  AGES, BEARDS, BOTTOMS, BUILDS, CharacterAssetSchema, EXPRESSIONS, HAIR_STYLES, POSES, SHOES, TOPS,
+  AGES, BEARDS, BOTTOMS, BUILDS, CharacterAssetSchema, CharacterSpecSchema, EXPRESSIONS, HAIR_STYLES, POSES, PRESENTATIONS, SHOES, TOPS,
   type CharacterSpec, type CommandContext,
 } from "../../tools/assets/contract";
 import { characterCommand } from "../../tools/assets/character/command";
@@ -14,6 +14,7 @@ const base: CharacterSpec = {
   role: "founder",
   age: "adult",
   build: "average",
+  presentation: "masculine",
   skin: "#e0ac8a",
   hair: { style: "short", color: "#3b2a20" },
   beard: "full",
@@ -21,6 +22,12 @@ const base: CharacterSpec = {
   outfit: { top: "hoodie", bottom: "jeans", shoes: "sneakers", topColor: "#3f6e8c", bottomColor: "#2f4a6b", shoeColor: "#e8e4dc" },
   poses: [...POSES],
   expressions: [...EXPRESSIONS],
+};
+
+const withoutPresentation = (): Record<string, unknown> => {
+  const spec: Record<string, unknown> = { ...base };
+  delete spec.presentation;
+  return spec;
 };
 
 const GROUPS = ["character", "head", "hair", "eyes", "mouth", "torso", "arm-l", "arm-r", "arm-l-upper", "arm-l-lower", "arm-r-upper", "arm-r-lower", "leg-l", "leg-r"];
@@ -96,6 +103,32 @@ describe("character kit", () => {
     for (const pose of POSES) expect(renderVariant(base, pose, "smile").svg).toBe(renderVariant(base, pose, "smile").svg);
   });
 
+  it("defaults presentation to neutral, so a spec written before the field still validates and renders as before", () => {
+    const parsed = CharacterSpecSchema.parse(withoutPresentation());
+    expect(parsed.presentation).toBe("neutral");
+    expect(renderVariant(parsed, "stand", "smile").svg).toBe(renderVariant({ ...base, presentation: "neutral" }, "stand", "smile").svg);
+  });
+
+  it("accepts every presentation and rejects anything else", () => {
+    for (const presentation of ["feminine", "masculine", "neutral"]) expect(CharacterSpecSchema.safeParse({ ...base, presentation }).success).toBe(true);
+    for (const presentation of ["female", "male", "", 1]) expect(CharacterSpecSchema.safeParse({ ...base, presentation }).success, String(presentation)).toBe(false);
+  });
+
+  it("draws each presentation differently on the same canvas and joints, for every age and pose", () => {
+    const spec: CharacterSpec = { ...base, beard: "none", glasses: false };
+    for (const age of AGES) {
+      for (const pose of POSES) {
+        const [first, ...rest] = PRESENTATIONS.map((presentation) => renderVariant({ ...spec, age, presentation }, pose, "neutral"));
+        const svgs = new Set([first, ...rest].map((r) => r.svg));
+        expect(svgs.size, `${age}/${pose}`).toBe(PRESENTATIONS.length);
+        for (const r of rest) {
+          expect(r.anchors, `${age}/${pose}`).toEqual(first.anchors);
+          expect(r.svg.slice(0, r.svg.indexOf(">") + 1)).toBe(first.svg.slice(0, first.svg.indexOf(">") + 1));
+        }
+      }
+    }
+  });
+
   it("rejects an invalid spec with a readable error", async () => {
     const cwd = await mkdtemp(path.join(tmpdir(), "kit-"));
     await writeFile(path.join(cwd, "bad.json"), JSON.stringify({ ...base, age: "toddler", skin: "pink" }));
@@ -104,6 +137,14 @@ describe("character kit", () => {
     const { error } = JSON.parse(lines.at(-1)!);
     expect(error).toMatch(/age/);
     expect(error).toMatch(/skin/);
+  });
+
+  it("renders a spec file that has no presentation field", async () => {
+    const cwd = await mkdtemp(path.join(tmpdir(), "kit-"));
+    await writeFile(path.join(cwd, "old.json"), JSON.stringify({ ...withoutPresentation(), poses: ["stand"], expressions: ["neutral"] }));
+    const { lines, ctx } = context(cwd);
+    expect(await characterCommand(["old.json"], ctx)).toBe(0);
+    expect(CharacterAssetSchema.parse(JSON.parse(lines.at(-1)!)).spec.presentation).toBe("neutral");
   });
 
   it("writes the files it reports and prints a valid CharacterAsset", async () => {

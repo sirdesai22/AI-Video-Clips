@@ -78,23 +78,33 @@ function eye(ctx: Ctx, s: 1 | -1, ex: Expression["eye"]): string {
       circle(ic, ir * 0.42, INK),
       circle(pt(ic.x - ir * 0.35, ic.y - ir * 0.38), ir * 0.24, WHITE),
     ]),
-    line(lid, mix(ctx.skin.deep, INK, 0.7), H * 0.016),
+    line(lid, mix(ctx.skin.deep, INK, 0.7), H * 0.016 * (1 + face.lashes * 0.4)),
+    lashes(ctx, X, cy, hw, eh),
     line(crease, ctx.skin.shade, H * 0.008),
     line(lower, ctx.skin.shade, H * 0.007, { opacity: "0.8" }),
   ].join("");
+}
+
+/** A tapered wing off the outer end of the upper lid, the flat-illustration shorthand for lashes. */
+function lashes(ctx: Ctx, X: (x: number) => number, cy: number, hw: number, eh: number): string {
+  const { H, face } = ctx.P;
+  if (face.lashes <= 0) return "";
+  const len = H * 0.032 * face.lashes;
+  const wing = d`M${X(hw * 0.55)} ${cy - eh * 1.25}Q${X(hw * 1.0)} ${cy - eh * 0.85} ${X(hw + len)} ${cy - eh * 0.5 - len * 0.6}Q${X(hw * 1.08)} ${cy - eh * 0.1} ${X(hw * 0.9)} ${cy - eh * 0.2}Z`;
+  return fill(wing, mix(ctx.skin.deep, INK, 0.8));
 }
 
 function brow(ctx: Ctx, s: 1 | -1, b: Expression["brow"]): string {
   const { H, headHalf: w, face } = ctx.P;
   const k = face.eyeScale;
   const cx = s * w * 0.43;
-  const base = H * face.eyeY - H * 0.085 * k;
+  const base = H * face.eyeY - H * 0.085 * k + H * face.browDrop;
   const X = (x: number) => cx + s * x;
   const hw = H * 0.062 * k;
   const inner = pt(X(-hw * 1.05), base + b.inner * H);
-  const peak = pt(X(hw * 0.25), base - b.arch * H + ((b.inner + b.outer) / 2) * H * 0.6);
+  const peak = pt(X(hw * 0.25), base - (b.arch + face.browArch) * H + ((b.inner + b.outer) / 2) * H * 0.6);
   const outer = pt(X(hw * 1.25), base + b.outer * H + H * 0.018);
-  const th = H * 0.024 * (ctx.spec.age === "child" ? 0.8 : 1);
+  const th = H * 0.024 * (ctx.spec.age === "child" ? 0.8 : 1) * face.browWeight;
   const shape = spline([
     inner, pt(inner.x, inner.y - th), pt(peak.x, peak.y - th * 0.65), pt(outer.x, outer.y - th * 0.15),
     outer, pt(peak.x, peak.y + th * 0.3), pt(inner.x + s * hw * 0.2, inner.y + th * 0.05),
@@ -117,17 +127,23 @@ function mouth(ctx: Ctx, m: Expression["mouth"]): string {
   const y = H * face.mouthY;
   const mw = H * m.width * (ctx.spec.age === "child" ? 0.85 : 1);
   const c = H * m.curve;
-  const lip = mix(ctx.skin.deep, "#8c2f45", 0.35);
-  const lowerLip = fill(d`M${-mw * 0.55} ${y + H * 0.012 + Math.max(0, m.open * H * 0.6)}Q0 ${y + H * 0.04 + m.open * H * 0.8} ${mw * 0.55} ${y + H * 0.012 + Math.max(0, m.open * H * 0.6)}Q0 ${y + H * 0.024 + m.open * H * 0.7} ${-mw * 0.55} ${y + H * 0.012 + Math.max(0, m.open * H * 0.6)}Z`, ctx.skin.shade);
-  if (m.open <= 0) {
-    return lowerLip + line(d`M${-mw} ${y - c}Q0 ${y + c * 0.9} ${mw} ${y - c}`, lip, H * 0.016);
-  }
   const o = m.open * H;
-  const shape = d`M${-mw} ${y - c}Q0 ${y - o * 0.45 + c * 0.3} ${mw} ${y - c}Q${mw * 0.15} ${y + o + c * 0.4} 0 ${y + o + c * 0.4}Q${-mw * 0.15} ${y + o + c * 0.4} ${-mw} ${y - c}Z`;
+  const lip = mix(ctx.skin.deep, "#8c2f45", 0.35);
+  const lipFill = mix(ctx.skin.shade, "#b9536a", face.lipTint);
+  const corner = y + H * 0.012 + Math.max(0, o * 0.6);
+  const lowerLip = fill(d`M${-mw * 0.55} ${corner}Q0 ${corner + H * 0.028 * face.lowerLip + o * 0.2} ${mw * 0.55} ${corner}Q0 ${corner + H * 0.012 + o * 0.1} ${-mw * 0.55} ${corner}Z`, lipFill);
+  const seam = m.open <= 0 ? y + c * 0.9 : y - o * 0.45 + c * 0.3;
+  const top = (y - c + seam) / 2;
+  const bow = H * 0.022 * face.upperLip;
+  const upperLip = face.upperLip <= 0 ? "" : fill(d`M${-mw} ${y - c}Q${-mw * 0.55} ${top - bow} ${-mw * 0.22} ${top - bow}Q${-mw * 0.08} ${top - bow} 0 ${top - bow * 0.6}Q${mw * 0.08} ${top - bow} ${mw * 0.22} ${top - bow}Q${mw * 0.55} ${top - bow} ${mw} ${y - c}Q0 ${seam} ${-mw} ${y - c}Z`, mix(lipFill, lip, 0.35));
+  if (m.open <= 0) {
+    return lowerLip + upperLip + line(d`M${-mw} ${y - c}Q0 ${seam} ${mw} ${y - c}`, lip, H * 0.016);
+  }
+  const shape = d`M${-mw} ${y - c}Q0 ${seam} ${mw} ${y - c}Q${mw * 0.15} ${y + o + c * 0.4} 0 ${y + o + c * 0.4}Q${-mw * 0.15} ${y + o + c * 0.4} ${-mw} ${y - c}Z`;
   const dark = mix(ctx.skin.deep, "#3a0f1f", 0.7);
   const inside = [ellipse(pt(0, y + o * 0.95), mw * 0.6, o * 0.45, mix("#d9606f", ctx.skin.base, 0.2))];
   if (m.teeth) inside.unshift(fill(d`M${-mw} ${y - o}L${mw} ${y - o}L${mw} ${y + o * 0.32 - c * 0.2}Q0 ${y + o * 0.42} ${-mw} ${y + o * 0.32 - c * 0.2}Z`, "#fbf7f2"));
-  return lowerLip + fill(shape, dark) + clipped(ctx.uid, shape, inside);
+  return lowerLip + upperLip + fill(shape, dark) + clipped(ctx.uid, shape, inside);
 }
 
 function wrinkles(ctx: Ctx, m: Expression["mouth"]): string {

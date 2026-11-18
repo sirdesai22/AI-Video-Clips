@@ -138,10 +138,11 @@ export function torso(ctx: Ctx, lift: number): string {
     ? [fill(d`M${-f.hipOuter * 1.02} ${f.hem - P.H * 0.12}L${f.hipOuter * 1.02} ${f.hem - P.H * 0.12}L${f.hipOuter} ${f.hem + 2}L${-f.hipOuter} ${f.hem + 2}Z`, t.shade),
       ...[-0.6, -0.2, 0.2, 0.6].map((x) => line(d`M${x * f.hipOuter} ${f.hem - P.H * 0.1}L${x * f.hipOuter} ${f.hem - P.H * 0.01}`, t.deep, P.H * 0.008, { opacity: "0.5" }))]
     : [line(d`M${-f.hipOuter * 0.95} ${f.hem - P.H * 0.05}Q0 ${f.hem - P.H * 0.02} ${f.hipOuter * 0.95} ${f.hem - P.H * 0.05}`, t.seam, P.H * 0.01, { opacity: "0.6" })];
+  const bust = P.bust <= 0 ? [] : [-1, 1].map((s) => line(d`M${s * P.chestHalf * 0.12} ${f.armpit + P.H * 0.1}Q${s * P.chestHalf * 0.45} ${f.armpit + P.H * 0.17} ${s * P.chestHalf * 0.78} ${f.armpit + P.H * 0.04}`, t.seam, P.H * 0.012, { opacity: P.bust * 0.7 }));
   return group("torso", [
     neck(ctx, lift),
     fill(outline, t.base),
-    clipped(ctx.uid, outline, [fill(shadeShape, t.shade), ...folds, ...hem, ...FRONT_TABLE[f.style.front](ctx, f, t)]),
+    clipped(ctx.uid, outline, [fill(shadeShape, t.shade), ...folds, ...bust, ...hem, ...FRONT_TABLE[f.style.front](ctx, f, t)]),
     ...COLLAR_TABLE[f.style.collar](ctx, f.top, t),
   ]);
 }

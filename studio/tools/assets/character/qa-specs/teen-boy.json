@@ -3,6 +3,7 @@
   "role": "teen boy with curly hair",
   "age": "teen",
   "build": "sturdy",
+  "presentation": "masculine",
   "skin": "#c68863",
   "hair": { "style": "curly", "color": "#2a1b14" },
   "outfit": { "top": "tshirt", "bottom": "shorts", "shoes": "sneakers", "topColor": "#2e9e8f", "bottomColor": "#8a6d4b", "shoeColor": "#f2f0ea" },

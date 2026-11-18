@@ -3,6 +3,7 @@
   "role": "founder, the bearded adult man with glasses",
   "age": "adult",
   "build": "average",
+  "presentation": "masculine",
   "skin": "#e0ac8a",
   "hair": { "style": "short", "color": "#3b2a20" },
   "beard": "full",

@@ -18,7 +18,7 @@ export function createCtx(spec: CharacterSpec, idPrefix: string): Ctx {
   let n = 0;
   return {
     spec,
-    P: proportions(spec.age, spec.build),
+    P: proportions(spec.age, spec.build, spec.presentation),
     skin: tones(spec.skin),
     hair: tones(spec.hair.color),
     top: tones(spec.outfit.topColor),

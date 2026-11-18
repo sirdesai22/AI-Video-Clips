@@ -12,12 +12,14 @@ export const TOPS = ["tshirt", "shirt", "hoodie", "jacket", "sweater"] as const;
 export const BOTTOMS = ["trousers", "jeans", "shorts", "skirt"] as const;
 export const SHOES = ["sneakers", "boots", "dress", "sandals"] as const;
 export const BEARDS = ["none", "stubble", "short", "full"] as const;
+export const PRESENTATIONS = ["feminine", "masculine", "neutral"] as const;
 
 export const CastMemberSchema = z.object({
   id: slug,
   role: z.string().min(1).max(120),
   age: z.enum(AGES),
   build: z.enum(BUILDS),
+  presentation: z.enum(PRESENTATIONS).default("neutral"),
   skin: hex,
   hair: z.object({ style: z.enum(HAIR_STYLES), color: hex }),
   beard: z.enum(BEARDS).default("none"),

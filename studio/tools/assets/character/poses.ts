@@ -40,7 +40,7 @@ export const POSE_TABLE: Record<PoseName, Pose> = {
   },
   walk: {
     lean: 3, headTilt: -1, shrug: 0, seated: false,
-    arms: { l: { upper: -4, lower: -26, hand: "relaxed" }, r: { upper: 10, lower: 2, hand: "relaxed" } },
+    arms: { l: { upper: 2, lower: -14, hand: "relaxed" }, r: { upper: 10, lower: 2, hand: "relaxed" } },
     legs: { l: { upper: 15, lower: 26, lift: 30, toe: 1 }, r: { upper: 19, lower: 12, toe: 1 } },
   },
   point: {

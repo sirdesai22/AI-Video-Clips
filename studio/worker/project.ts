@@ -6,6 +6,7 @@ import { projectDir, skillsSource, videoDir } from "../lib/paths";
 import { renderPrompt } from "../lib/prompts";
 import { getRecipe, recipeText, type Recipe } from "../lib/recipes";
 import { VOICE_RE, type Script } from "../lib/script-schema";
+import { AssetManifestSchema, type Asset, type AssetManifest } from "../tools/assets/contract";
 import type { Video } from "../lib/types";
 
 const run = promisify(execFile);
@@ -178,4 +179,43 @@ export function buildBrief(v: Video, script: Script, renderRel: string): string 
     recipeBuild: recipeText(recipe.id, "build").trim(),
     renderPath: renderRel,
   }).replace(/\n{3,}/g, "\n\n");
+}
+
+export const manifestPath = (dir: string) => path.join(dir, "assets", "manifest.json");
+
+export function readManifest(dir: string): AssetManifest | null {
+  try {
+    const parsed = AssetManifestSchema.safeParse(JSON.parse(fs.readFileSync(manifestPath(dir), "utf8")));
+    return parsed.success ? parsed.data : null;
+  } catch { return null; }
+}
+
+const ASSETS_HEADING = "## Assets in this video";
+
+function assetLine(a: Asset, script: Script): string {
+  if (a.kind === "character") {
+    const scenes = script.scenes.flatMap((sc, i) => (sc.appear.some((x) => x.ref === a.id) ? [i + 1] : []));
+    const variants = a.variants.map((v) => `${v.pose}/${v.expression}: \`${v.file.path}\``).join("; ");
+    return `- character \`${a.id}\` (${oneLine(a.spec.role, 80)}): ${variants}. Rig \`${a.rig}\`; anchors per variant in assets/manifest.json. Scenes: ${scenes.join(", ") || "none"}.`;
+  }
+  const what = a.status === "ready" && a.file
+    ? `\`${a.file.path}\` (${a.file.width}x${a.file.height})`
+    : `UNAVAILABLE (${oneLine(a.reason ?? "no reason recorded", 120)}): use typography, a diagram or a registry block`;
+  return `- ${a.kind} \`${a.id}\`: ${what}.`;
+}
+
+/** The manifest-driven Assets section of BRIEF.md; null when there is no manifest. */
+export function assetsSection(manifest: AssetManifest | null, script: Script): string | null {
+  if (!manifest || manifest.assets.length === 0) return null;
+  return `${ASSETS_HEADING}\n${manifest.assets.map((a) => assetLine(a, script)).join("\n")}\n`;
+}
+
+/** Appends the Assets section to BRIEF.md once; a brief the agent already read keeps its own. */
+export function appendAssetsToBrief(dir: string, script: Script): void {
+  const briefPath = path.join(dir, "BRIEF.md");
+  const section = assetsSection(readManifest(dir), script);
+  if (!section || !fs.existsSync(briefPath)) return;
+  const brief = fs.readFileSync(briefPath, "utf8");
+  if (brief.includes(ASSETS_HEADING)) return;
+  fs.writeFileSync(briefPath, `${brief.trimEnd()}\n\n${section}`);
 }

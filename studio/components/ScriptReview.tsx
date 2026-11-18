@@ -71,6 +71,24 @@ function LookPanel({ look, concept, editing, onLook, onConcept }: {
   );
 }
 
+function CastPanel({ cast }: { cast: Script["cast"] }) {
+  return (
+    <section aria-label="Cast" className="card flex flex-col gap-3">
+      <h2 className="text-base font-semibold">Cast</h2>
+      <ul className="flex flex-wrap gap-2">
+        {cast.map((c) => (
+          <li key={c.id} className="flex items-center gap-2 rounded-full border border-line px-3 py-1.5 text-sm">
+            <span className="flex gap-1">
+              {[c.skin, c.hair.color, c.outfit.topColor].map((color, i) => <Swatch key={i} color={color} />)}
+            </span>
+            <span><span className="font-medium">{c.id}</span> <span className="text-muted">{c.role} · {c.age} · {c.build}</span></span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function ScriptReview({ detail, onChange }: { detail: VideoDetail; onChange: () => Promise<void> }) {
   const { video, script: current, scripts } = detail;
   const [editing, setEditing] = useState(false);
@@ -150,6 +168,8 @@ export default function ScriptReview({ detail, onChange }: { detail: VideoDetail
         ? <LookPanel look={s.look} concept={s.concept} editing={editing} onLook={updateLook} onConcept={updateConcept} />
         : <p className="text-sm text-muted">No look saved for this script. Rewrite to get one, or Edit to add one.</p>}
 
+      {s.cast?.length ? <CastPanel cast={s.cast} /> : null}
+
       <ol className="grid gap-3 md:grid-cols-2">
         {s.scenes.map((sc, i) => (
           <li key={i} className="card flex flex-col gap-2">
@@ -174,6 +194,9 @@ export default function ScriptReview({ detail, onChange }: { detail: VideoDetail
                 <p className="text-sm font-semibold text-accent">“{sc.onScreen}”</p>
               </>
             )}
+            {sc.appear?.length ? (
+              <p className="text-xs text-muted">{sc.appear.map((a) => `${a.ref} · ${a.pose} · ${a.expression}`).join("  ·  ")}</p>
+            ) : null}
             {(sc.motion || sc.transition || sc.block) && (
               <p className="text-xs text-muted">
                 {[sc.motion && `Motion: ${sc.motion}`, sc.transition && `Transition: ${sc.transition}`, sc.block && `Block: ${sc.block}`].filter(Boolean).join(" · ")}

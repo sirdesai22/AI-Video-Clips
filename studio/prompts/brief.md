@@ -37,6 +37,13 @@ The hyperframes skill is in `.claude/skills/hyperframes/`. Read these from it:
 ## Sound plan
 {{soundPlan}}
 
+## Assets (binding)
+- The manifest in "Assets in this video" at the end of this file is binding. `assets/manifest.json` has the full records, and `assets/characters/<id>/rig.json` names the SVG groups and their pivots.
+- People and objects come only from manifest files. Never draw a person, face, hand or object from circles and rectangles, not even a small one.
+- An asset marked `unavailable` is replaced by typography, a diagram or a registry block, never by improvised shapes.
+- Animate a character by swapping pose variants in place (same canvas, same anchor), or by rotating the named SVG groups around the pivots in `rig.json`. Place a variant by its `anchors`.
+- Keep each file's licence and credit with the project; show a credit on screen only if the manifest asks for one.
+
 ## Never (put these in SPEC.md's BANNED line)
 - a dark void with small things floating in it;
 - glow, bloom or particles as decoration;

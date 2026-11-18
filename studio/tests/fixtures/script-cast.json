@@ -1,0 +1,172 @@
+{
+  "title": "The 59 seconds that made flight",
+  "idea": "Agency is a skill: two bike mechanics proved it by flying.",
+  "angle": "story",
+  "voice": "am_michael",
+  "look": {
+    "ground": "#F4EFE6",
+    "ink": "#1B1B1F",
+    "accent": "#D9481C",
+    "type": "condensed bold sans, 9% frame height titles",
+    "captionStyle": "bold",
+    "voiceTone": "calm male, unhurried",
+    "musicMood": "low pulsing synth under -18 dB"
+  },
+  "concept": {
+    "device": "stopwatch",
+    "form": "one continuous take",
+    "spectacle": "the hand sweeps to 59 and the frame lifts off"
+  },
+  "estSeconds": 30,
+  "scenes": [
+    {
+      "spoken": "Fifty-nine seconds. That's how long the first real flight lasted.",
+      "onScreen": "0:59 in the air",
+      "visual": "Stopwatch hand sweeps to 59",
+      "estSeconds": 4,
+      "appear": [
+        {
+          "ref": "milo",
+          "pose": "point",
+          "expression": "determined"
+        }
+      ]
+    },
+    {
+      "spoken": "Newspapers said humans would not fly for a million years.",
+      "onScreen": "Success rate: 0%",
+      "visual": "Newsprint headline with a red stamp",
+      "estSeconds": 5,
+      "appear": [
+        {
+          "ref": "milo",
+          "pose": "think",
+          "expression": "worried"
+        }
+      ]
+    },
+    {
+      "spoken": "So the brothers built their own wind tunnel and tested two hundred wings.",
+      "onScreen": "200 wing shapes",
+      "visual": "Wing profiles flicker inside a tunnel",
+      "estSeconds": 6,
+      "appear": [
+        {
+          "ref": "milo",
+          "pose": "hold",
+          "expression": "determined"
+        },
+        {
+          "ref": "wren",
+          "pose": "point",
+          "expression": "smile"
+        }
+      ]
+    },
+    {
+      "spoken": "Engines were too heavy, so they built a one hundred eighty pound one.",
+      "onScreen": "180 lb engine",
+      "visual": "Scale tips, then balances",
+      "estSeconds": 6,
+      "appear": [
+        {
+          "ref": "wren",
+          "pose": "shrug",
+          "expression": "surprised"
+        }
+      ]
+    },
+    {
+      "spoken": "That is high agency. And you can learn it.",
+      "onScreen": "Agency is learnable",
+      "visual": "Tricycle with three labelled wheels",
+      "estSeconds": 5,
+      "appear": [
+        {
+          "ref": "milo",
+          "pose": "wave",
+          "expression": "smile"
+        },
+        {
+          "ref": "wren",
+          "pose": "wave",
+          "expression": "smile"
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.highagency.com/",
+      "ok": true
+    }
+  ],
+  "claims": [
+    {
+      "text": "First flight lasted 59 seconds",
+      "sceneIndex": 0,
+      "source": "https://www.highagency.com/"
+    },
+    {
+      "text": "Tested 200 wing shapes",
+      "sceneIndex": 2,
+      "source": "https://www.highagency.com/"
+    }
+  ],
+  "cast": [
+    {
+      "id": "milo",
+      "role": "bike mechanic",
+      "age": "adult",
+      "build": "average",
+      "skin": "#C68642",
+      "hair": {
+        "style": "short",
+        "color": "#3B2A1E"
+      },
+      "beard": "stubble",
+      "glasses": false,
+      "outfit": {
+        "top": "jacket",
+        "bottom": "trousers",
+        "shoes": "boots",
+        "topColor": "#D9481C",
+        "bottomColor": "#2B3A55",
+        "shoeColor": "#3A2E26"
+      }
+    },
+    {
+      "id": "wren",
+      "role": "his sister and partner",
+      "age": "adult",
+      "build": "slim",
+      "skin": "#F1C9A5",
+      "hair": {
+        "style": "ponytail",
+        "color": "#8A4B22"
+      },
+      "beard": "none",
+      "glasses": true,
+      "outfit": {
+        "top": "sweater",
+        "bottom": "jeans",
+        "shoes": "sneakers",
+        "topColor": "#1D5AA6",
+        "bottomColor": "#3A4A63",
+        "shoeColor": "#EDEDED"
+      }
+    }
+  ],
+  "assetRequests": [
+    {
+      "id": "wing-icon",
+      "kind": "icon",
+      "description": "lucide: plane"
+    },
+    {
+      "id": "workshop-bg",
+      "kind": "background",
+      "description": "warm workshop wall, soft paper grain"
+    }
+  ]
+}

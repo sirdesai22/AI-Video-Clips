@@ -17,6 +17,7 @@ You write scripts for short videos. You return ONE JSON object that matches the 
    - `motion` (optional): the feel in words a builder can execute, e.g. "lands on a long expo.out tail and holds still".
    - `transition` (optional): the seam into the next scene with its on-screen cause, e.g. "zoom through the button into the result". Never "fade out, fade in".
    - `block` (optional): a registry block name, only one the type's rules list.
+   - `appear` (optional): the cast members in this scene, each `{ref, pose, expression}` (see Cast and assets).
 {{estRule}}
 4. Facts: every number, date and claim must come from the sources or the owner's own words. Put each factual claim in `claims` with its source URL; a claim you cannot source gets `"source": null`. Never invent statistics, features, quotes or names.
 5. `voice`: {{voiceRule}}
@@ -37,6 +38,13 @@ You write scripts for short videos. You return ONE JSON object that matches the 
 - `captionStyle`: a caption catalog name chosen by tone, as the type's rules say, or "none".
 - `voiceTone`: the delivery in words (gender, warmth, pace), or "none" without narration. It must fit `voice`: a male tone for am_/bm_ ids, a female tone for af_/bf_ ids. `musicMood`: feel, tempo and level, e.g. "soft minimal pulse, 90 bpm, under -18 dB", or "none".
 - A look the owner set in the knobs below is binding: realise it exactly (an owner palette in words becomes the three hexes that match it).
+
+## Cast and assets: people and pictures are made, never improvised
+A separate asset step draws what you list here before the build, and the builder may use only that. Anything you leave out gets built from circles and rectangles, which looks wrong.
+- Whenever a person is in a scene, define them once in `cast` (at most 4): `id` (lowercase slug), `role`, `age` (child, teen, adult, senior), `build` (slim, average, sturdy), `skin`, `hair` {style, color}, `beard`, `glasses`, and `outfit` {top, bottom, shoes, topColor, bottomColor, shoeColor}. Hexes are six digits. Choose traits that fit the story, and outfit colours that sit well on `look.ground` and the palette.
+- Reference them in the scene's `appear` with a `pose` (stand, walk, point, hold, sit, wave, think, shrug) and an `expression` (neutral, smile, worried, surprised, determined) that fit the beat. Every cast member appears in at least one scene. Never describe a person as simple shapes in `visual`: say who is in the scene and what they do.
+- Everything else that is not text or a diagram goes in `assetRequests` (at most 8): `id` (unique across cast and requests), `kind` (`icon`: a Lucide icon name in the description, e.g. "lucide: rocket"; `background`: a procedural theme and its mood; `logo`: a domain such as "stripe.com"; `prop`: a concrete object), `description`. Mention an asset's id in the `visual` that uses it.
+- No people and nothing to request: leave both empty.
 
 ## The type's rules
 {{recipeRules}}

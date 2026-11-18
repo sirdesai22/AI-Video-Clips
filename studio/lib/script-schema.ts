@@ -1,6 +1,10 @@
 import { z } from "zod";
 import type { Recipe } from "./recipes";
 import type { Format } from "./types";
+import {
+  AGES, ASSET_REQUEST_KINDS, AssetRequestSchema, BEARDS, BOTTOMS, BUILDS, CastMemberSchema, EXPRESSIONS,
+  HAIR_STYLES, POSES, SHOES, SceneCastSchema, TOPS,
+} from "../tools/assets/contract";
 
 export const SceneSchema = z.object({
   spoken: z.string(),
@@ -10,7 +14,11 @@ export const SceneSchema = z.object({
   motion: z.string().optional(),
   transition: z.string().optional(),
   block: z.string().optional(),
+  appear: z.array(SceneCastSchema).default([]),
 });
+
+export const MAX_CAST = 4;
+export const MAX_ASSET_REQUESTS = 8;
 
 /** A Kokoro voice id such as "am_michael". */
 export const VOICE_RE = /^[a-z]{2}_[a-z0-9]+$/;
@@ -41,6 +49,8 @@ export const ScriptSchema = z.object({
   look: LookSchema,
   concept: ConceptSchema,
   estSeconds: z.number().positive(),
+  cast: z.array(CastMemberSchema).max(MAX_CAST).default([]),
+  assetRequests: z.array(AssetRequestSchema).max(MAX_ASSET_REQUESTS).default([]),
   scenes: z.array(SceneSchema).min(1),
   sources: z.array(z.object({ url: z.string(), ok: z.boolean(), note: z.string().optional() })),
   claims: z.array(z.object({ text: z.string(), sceneIndex: z.number().int().min(0), source: z.string().nullable() })),
@@ -57,6 +67,26 @@ export const LIMITS = {
 
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+
+function castErrors(s: Script): string[] {
+  const errors: string[] = [];
+  const seen = new Set<string>();
+  const ids = [...s.cast.map((c) => ["cast", c.id]), ...s.assetRequests.map((r) => ["assetRequests", r.id])];
+  ids.forEach(([where, id], i) => {
+    if (seen.has(id)) errors.push(`${where}.${i}.id: "${id}" is used twice; ids are unique across cast and assetRequests`);
+    seen.add(id);
+  });
+  const castIds = new Set(s.cast.map((c) => c.id));
+  const used = new Set<string>();
+  s.scenes.forEach((sc, i) => sc.appear.forEach((a, j) => {
+    used.add(a.ref);
+    if (!castIds.has(a.ref)) errors.push(`scenes.${i}.appear.${j}.ref: "${a.ref}" is not a cast id`);
+  }));
+  s.cast.forEach((c, i) => {
+    if (!used.has(c.id)) errors.push(`cast.${i}: "${c.id}" appears in no scene`);
+  });
+  return errors;
+}
 
 export function validateScript(
   raw: unknown,
@@ -90,6 +120,7 @@ export function validateScript(
     if (ow > lim.onScreenWords) errors.push(`scenes.${i}.onScreen: ${ow} words, max ${lim.onScreenWords}`);
     if (recipe.narration && norm(sc.onScreen) === norm(sc.spoken)) errors.push(`scenes.${i}.onScreen: must not repeat the spoken line`);
   });
+  errors.push(...castErrors(s));
   s.claims.forEach((c, i) => {
     if (c.sceneIndex >= s.scenes.length) errors.push(`claims.${i}.sceneIndex: no scene ${c.sceneIndex}`);
   });
@@ -97,6 +128,38 @@ export function validateScript(
 }
 
 const HEX = "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$";
+const HEX6 = "^#[0-9a-fA-F]{6}$";
+const SLUG = "^[a-z][a-z0-9-]{1,31}$";
+const strictObject = (required: string[], properties: Record<string, unknown>) =>
+  ({ type: "object", additionalProperties: false, required, properties }) as const;
+const oneOf = (values: readonly string[]) => ({ type: "string", enum: [...values] }) as const;
+const hex6 = { type: "string", pattern: HEX6 } as const;
+
+const castMemberJsonSchema = strictObject(
+  ["id", "role", "age", "build", "skin", "hair", "outfit"],
+  {
+    id: { type: "string", pattern: SLUG },
+    role: { type: "string" },
+    age: oneOf(AGES),
+    build: oneOf(BUILDS),
+    skin: hex6,
+    hair: strictObject(["style", "color"], { style: oneOf(HAIR_STYLES), color: hex6 }),
+    beard: oneOf(BEARDS),
+    glasses: { type: "boolean" },
+    outfit: strictObject(
+      ["top", "bottom", "shoes", "topColor", "bottomColor", "shoeColor"],
+      { top: oneOf(TOPS), bottom: oneOf(BOTTOMS), shoes: oneOf(SHOES), topColor: hex6, bottomColor: hex6, shoeColor: hex6 },
+    ),
+  },
+);
+const assetRequestJsonSchema = strictObject(
+  ["id", "kind", "description"],
+  { id: { type: "string", pattern: SLUG }, kind: oneOf(ASSET_REQUEST_KINDS), description: { type: "string" } },
+);
+const appearJsonSchema = strictObject(
+  ["ref", "pose", "expression"],
+  { ref: { type: "string", pattern: SLUG }, pose: oneOf(POSES), expression: oneOf(EXPRESSIONS) },
+);
 
 /** JSON Schema handed to `claude -p --json-schema`. Keep in sync with ScriptSchema. */
 export const scriptJsonSchema = {
@@ -129,6 +192,8 @@ export const scriptJsonSchema = {
       properties: { device: { type: "string" }, form: { type: "string" }, spectacle: { type: "string" } },
     },
     estSeconds: { type: "number" },
+    cast: { type: "array", maxItems: MAX_CAST, items: castMemberJsonSchema },
+    assetRequests: { type: "array", maxItems: MAX_ASSET_REQUESTS, items: assetRequestJsonSchema },
     scenes: {
       type: "array",
       items: {
@@ -143,6 +208,7 @@ export const scriptJsonSchema = {
           motion: { type: "string" },
           transition: { type: "string" },
           block: { type: "string" },
+          appear: { type: "array", items: appearJsonSchema },
         },
       },
     },

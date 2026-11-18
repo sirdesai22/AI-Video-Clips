@@ -1,8 +1,9 @@
 export const STAGES = [
-  { name: "voice", label: "Recording voice", weight: 10 },
-  { name: "music", label: "Adding music", weight: 10 },
-  { name: "look", label: "Designing the look", weight: 5 },
-  { name: "scenes", label: "Building scenes", weight: 45 },
+  { name: "assets", label: "Making characters and assets", weight: 6 },
+  { name: "voice", label: "Recording voice", weight: 9 },
+  { name: "music", label: "Adding music", weight: 9 },
+  { name: "look", label: "Designing the look", weight: 4 },
+  { name: "scenes", label: "Building scenes", weight: 42 },
   { name: "check", label: "Checking frames", weight: 15 },
   { name: "render", label: "Rendering", weight: 15 },
 ] as const;
@@ -32,6 +33,7 @@ export function progressAtStart(name: StageName): number {
   return 0;
 }
 
+// The worker sets the assets stage itself, so the build agent has no marker for it.
 const MARKER = /STAGE:\s*(voice|music|look|scenes|check|render)\b/i;
 
 function inferFromCommand(cmd: string): StageName | undefined {

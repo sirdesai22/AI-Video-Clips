@@ -44,3 +44,6 @@
 - 1 (0–1 s): spoken "" · onScreen "[ARR]" · visual "[the label is large and already on screen at frame 0, filling the upper half, then holds]".
 - 2 (1–4 s): spoken "" · onScreen "[$4.2M]" · visual "[the number counts up to $4.2M with an odometer roll, filling the centre, easing out]" · block "apple-money-count".
 - 3 (4–6 s): spoken "" · onScreen "[+312% YoY]" · visual "[the delta stamps in green under the number, then everything settles into a still hold]".
+
+### People and assets
+- No people here: leave `cast` empty and every `appear` empty. List only an icon or a logo you really need in `assetRequests`; type, charts and diagrams need none.

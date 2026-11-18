@@ -44,3 +44,6 @@
 - 1: spoken "[Your launch is tomorrow. The video doesn't exist yet.]" · onScreen "[Launch: tomorrow 9:00]" · visual "[a calendar card with tomorrow's launch, an empty video folder beside it]".
 - 3: spoken "[Paste the page you already have.]" · onScreen "[Paste a URL]" · visual "[the real 'New video' field on the dashboard; the URL types in; the 'Create' button fills]" · transition "[zoom through 'Create' into the build view]".
 - last: spoken "[Try it free on your own site.]" · onScreen "[Try it free]" · visual "[the logo is carried in, the wordmark wipes in beside it, the real 'Try it free' button lands and holds]".
+
+### People and assets
+- A person in a scene is defined in `cast` and placed with `appear` (pose and expression for the beat). Never describe a person, face or hand as shapes in `visual`. Other pictures (icons, backgrounds, logos, props) go in `assetRequests`.

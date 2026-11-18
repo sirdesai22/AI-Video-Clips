@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { parseStreamLine, progressAtStart, stageLabel, stageIndex } from "../../lib/stages";
+import { STAGES, parseStreamLine, progressAtStart, stageLabel, stageIndex } from "../../lib/stages";
 
 const lines = fs.readFileSync(path.join(__dirname, "../fixtures/build-stream.jsonl"), "utf8").split("\n").filter(Boolean);
 
@@ -36,12 +36,25 @@ describe("parseStreamLine", () => {
 });
 
 describe("progress", () => {
+  it("lists assets first and weighs the stages to 100", () => {
+    expect(STAGES.map((st) => `${st.name}:${st.weight}`)).toEqual(
+      ["assets:6", "voice:9", "music:9", "look:4", "scenes:42", "check:15", "render:15"],
+    );
+    expect(STAGES.reduce((a, st) => a + st.weight, 0)).toBe(100);
+  });
+
   it("adds up earlier stage weights", () => {
-    expect(progressAtStart("voice")).toBe(0);
-    expect(progressAtStart("scenes")).toBe(25);
+    expect(progressAtStart("assets")).toBe(0);
+    expect(progressAtStart("voice")).toBe(6);
+    expect(progressAtStart("scenes")).toBe(28);
     expect(progressAtStart("render")).toBe(85);
     expect(stageLabel("scenes")).toBe("Building scenes");
-    expect(stageIndex("check")).toBe(4);
+    expect(stageIndex("check")).toBe(5);
     expect(stageIndex("unknown")).toBe(-1);
+  });
+
+  it("does not read a STAGE: assets marker from the agent", () => {
+    const line = JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "STAGE: assets" }] } });
+    expect(parseStreamLine(line).stage).toBeUndefined();
   });
 });

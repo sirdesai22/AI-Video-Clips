@@ -47,3 +47,6 @@
 - 1: spoken "[You type your card number at a café, on public wifi. Who else can read it?]" · onScreen "[Who else sees this?]" · visual "[a laptop on a café table, the card number large in the field, three strangers' phones around it]".
 - 2: spoken "[Before anything leaves your laptop, it gets sealed, like a letter only the shop can open.]" · onScreen "[Sealed first]" · visual "[the number folds into an envelope that snaps shut]" · transition "[the envelope flies out of the screen into the next frame]".
 - last: spoken "[So the café can carry it, but only the shop can open it.]" · onScreen "[Sealed before it leaves]".
+
+### People and assets
+- A person in a scene is defined in `cast` and placed with `appear` (pose and expression for the beat). Never describe a person, face or hand as shapes in `visual`. Other pictures (icons, backgrounds, logos, props) go in `assetRequests`.

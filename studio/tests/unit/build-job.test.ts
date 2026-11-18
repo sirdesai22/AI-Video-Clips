@@ -7,6 +7,7 @@ import { projectDir, rendersDir } from "../../lib/paths";
 import { RECIPE_IDS, recipeText } from "../../lib/recipes";
 import { runBuildJob, prepareProject, buildPrompt, ALLOWED_TOOLS } from "../../worker/build-job";
 import { oneLine } from "../../worker/project";
+import { fakeCli } from "../fixtures/fake-asset-cli";
 
 const script = JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures/script.json"), "utf8"));
 let tmp: string;
@@ -22,6 +23,7 @@ afterEach(() => {
   delete process.env.AGENT;
   delete process.env.FAKE_FAIL;
   delete process.env.FAKE_HANG;
+  delete process.env.FAKE_ASSETS;
   delete process.env.VIDEOS_DIR;
   fs.rmSync(tmp, { recursive: true, force: true });
 });
@@ -271,4 +273,67 @@ describe("runBuildJob", () => {
     expect(after.status).toBe("failed");
     expect(after.error).toBe("Took longer than 1 minute and was stopped");
   }, 15000);
+});
+
+describe("runBuildJob with a cast script", () => {
+  const castScript = JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures/script-cast.json"), "utf8"));
+  const castVideo = () => {
+    const v = db.createVideo({ format: "reel", input: "x", options: {} });
+    const ver = db.addScript(v.id, castScript, null);
+    return db.updateVideo(v.id, { status: "queued", scriptVersion: ver });
+  };
+  const assetCalls = (id: string) => fs.readFileSync(path.join(projectDir(id), ".fake-asset-calls.jsonl"), "utf8").split("\n").filter(Boolean);
+  const briefOf = (id: string) => fs.readFileSync(path.join(projectDir(id), "BRIEF.md"), "utf8");
+  const build = (id: string, payload: object) => runBuildJob(db.enqueueJob(id, "build", payload), { assetDeps: { runCli: fakeCli().runCli } });
+
+  it("makes assets before the build agent and lists them in BRIEF.md", async () => {
+    const v = castVideo();
+    await build(v.id, { mode: "new" });
+    expect(db.getVideo(v.id)).toMatchObject({ status: "ready", renderVersion: 1 });
+    const stages = db.listEvents(v.id).filter((e) => e.kind === "stage").map((e) => e.text);
+    expect(stages).toEqual(["assets", "voice", "music", "look", "scenes", "check", "render", "done"]);
+    expect(assetCalls(v.id)).toHaveLength(1);
+    const brief = briefOf(v.id);
+    expect(brief).toContain("## Assets in this video");
+    expect(brief).toMatch(/character `milo` \(bike mechanic\): point\/determined: `assets\/characters\/milo\/point-determined\.svg`/);
+    expect(brief).toMatch(/Scenes: 1, 2, 3, 5\./);
+    expect(brief).toContain("icon `wing-icon`: `assets/icons/wing-icon.svg`");
+    expect(brief).toContain("Never draw a person, face, hand or object from circles and rectangles");
+  });
+
+  it("fails the video with an Assets message and never starts the build agent", async () => {
+    process.env.FAKE_ASSETS = "none";
+    const v = castVideo();
+    await build(v.id, { mode: "new" });
+    const after = db.getVideo(v.id)!;
+    expect(after.status).toBe("failed");
+    expect(after.error).toMatch(/^Assets: /);
+    expect(fs.existsSync(path.join(projectDir(v.id), ".fake-calls.jsonl"))).toBe(false);
+  });
+
+  it("revises without rerunning the stage and keeps the Assets section", async () => {
+    const v = castVideo();
+    await build(v.id, { mode: "new" });
+    await build(v.id, { mode: "revise", request: "bigger" });
+    expect(db.getVideo(v.id)).toMatchObject({ status: "ready", renderVersion: 2 });
+    expect(assetCalls(v.id)).toHaveLength(1);
+    expect(briefOf(v.id)).toContain("## Assets in this video");
+  });
+
+  it("retries after an asset failure by rerunning the stage", async () => {
+    process.env.FAKE_ASSETS = "none";
+    const v = castVideo();
+    await build(v.id, { mode: "new" });
+    delete process.env.FAKE_ASSETS;
+    await build(v.id, { mode: "new" });
+    expect(db.getVideo(v.id)!.status).toBe("ready");
+    expect(assetCalls(v.id)).toHaveLength(2);
+  });
+
+  it("skips the stage for a script with no cast", async () => {
+    const v = readyVideo();
+    await build(v.id, { mode: "new" });
+    expect(fs.existsSync(path.join(projectDir(v.id), ".fake-asset-calls.jsonl"))).toBe(false);
+    expect(briefOf(v.id)).not.toContain("## Assets in this video");
+  });
 });

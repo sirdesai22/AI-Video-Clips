@@ -3,7 +3,7 @@ import type { Recipe } from "./recipes";
 import type { Format } from "./types";
 import {
   AGES, ASSET_REQUEST_KINDS, AssetRequestSchema, BEARDS, BOTTOMS, BUILDS, CastMemberSchema, EXPRESSIONS,
-  HAIR_STYLES, POSES, SHOES, SceneCastSchema, TOPS,
+  HAIR_STYLES, POSES, PRESENTATIONS, SHOES, SceneCastSchema, TOPS,
 } from "../tools/assets/contract";
 
 export const SceneSchema = z.object({
@@ -142,6 +142,7 @@ const castMemberJsonSchema = strictObject(
     role: { type: "string" },
     age: oneOf(AGES),
     build: oneOf(BUILDS),
+    presentation: oneOf(PRESENTATIONS),
     skin: hex6,
     hair: strictObject(["style", "color"], { style: oneOf(HAIR_STYLES), color: hex6 }),
     beard: oneOf(BEARDS),

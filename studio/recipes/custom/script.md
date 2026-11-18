@@ -45,4 +45,4 @@
 - last: spoken "[Forty years, and the first loaf still comes out at six.]" · onScreen "[Every morning since [1985]]" · visual "[the loaf set on the bench where the dough was, steam rising; the line lands and holds]".
 
 ### People and assets
-- A person in a scene is defined in `cast` and placed with `appear` (pose and expression for the beat). Never describe a person, face or hand as shapes in `visual`. Other pictures (icons, backgrounds, logos, props) go in `assetRequests`.
+- A person in a scene is defined in `cast` and placed with `appear` (pose and expression for the beat). Set `presentation` to match the person you describe (feminine, masculine or neutral). Never describe a person, face or hand as shapes in `visual`. Other pictures (icons, backgrounds, logos, props) go in `assetRequests`.

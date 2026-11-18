@@ -50,4 +50,4 @@
 - last: spoken "[It ships in version [2.4], thanks to [Ana Ruiz] and [Tom Lee].]" · onScreen "[v2.4.0 · owner/repo]" · visual "[the version and repo land and hold]".
 
 ### People and assets
-- A person in a scene is defined in `cast` and placed with `appear` (pose and expression for the beat). Never describe a person, face or hand as shapes in `visual`. Other pictures (icons, backgrounds, logos, props) go in `assetRequests`.
+- A person in a scene is defined in `cast` and placed with `appear` (pose and expression for the beat). Set `presentation` to match the person you describe (feminine, masculine or neutral). Never describe a person, face or hand as shapes in `visual`. Other pictures (icons, backgrounds, logos, props) go in `assetRequests`.

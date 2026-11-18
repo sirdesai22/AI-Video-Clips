@@ -46,4 +46,4 @@
 - last: spoken "[Try it free on your own site.]" · onScreen "[Try it free]" · visual "[the logo is carried in, the wordmark wipes in beside it, the real 'Try it free' button lands and holds]".
 
 ### People and assets
-- A person in a scene is defined in `cast` and placed with `appear` (pose and expression for the beat). Never describe a person, face or hand as shapes in `visual`. Other pictures (icons, backgrounds, logos, props) go in `assetRequests`.
+- A person in a scene is defined in `cast` and placed with `appear` (pose and expression for the beat). Set `presentation` to match the person you describe (feminine, masculine or neutral). Never describe a person, face or hand as shapes in `visual`. Other pictures (icons, backgrounds, logos, props) go in `assetRequests`.

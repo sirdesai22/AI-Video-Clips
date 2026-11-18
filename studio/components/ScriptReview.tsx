@@ -71,7 +71,7 @@ function LookPanel({ look, concept, editing, onLook, onConcept }: {
   );
 }
 
-function CastPanel({ cast }: { cast: Script["cast"] }) {
+export function CastPanel({ cast }: { cast: Script["cast"] }) {
   return (
     <section aria-label="Cast" className="card flex flex-col gap-3">
       <h2 className="text-base font-semibold">Cast</h2>
@@ -81,7 +81,7 @@ function CastPanel({ cast }: { cast: Script["cast"] }) {
             <span className="flex gap-1">
               {[c.skin, c.hair.color, c.outfit.topColor].map((color, i) => <Swatch key={i} color={color} />)}
             </span>
-            <span><span className="font-medium">{c.id}</span> <span className="text-muted">{c.role} · {c.age} · {c.build}</span></span>
+            <span><span className="font-medium">{c.id}</span> <span className="text-muted">{c.role} · {c.age} · {c.build} · {c.presentation}</span></span>
           </li>
         ))}
       </ul>

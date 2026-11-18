@@ -67,7 +67,7 @@ test("cast script shows a Cast panel and old scripts still render", async ({ pag
   await page.goto(`/v/${castId}`);
   const panel = page.getByRole("region", { name: "Cast" });
   await expect(panel).toBeVisible();
-  await expect(panel.getByText("bike mechanic · adult · average")).toBeVisible();
+  await expect(panel.getByText("bike mechanic · adult · average · masculine")).toBeVisible();
   await expect(panel.getByTestId("swatch")).toHaveCount(6);
   await expect(page.getByText("milo · point · determined")).toBeVisible();
 });

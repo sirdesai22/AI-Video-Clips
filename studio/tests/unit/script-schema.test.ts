@@ -185,6 +185,27 @@ describe("cast and assets", () => {
     expect(e).toMatch(/cast\.0\.skin/);
   });
 
+  it("accepts each presentation, defaults a missing one to neutral, and rejects others", () => {
+    for (const presentation of ["feminine", "masculine", "neutral"]) {
+      const s = cloneCast();
+      s.cast[0].presentation = presentation;
+      expect(validateScript(s, "reel").ok, presentation).toBe(true);
+    }
+    const old = cloneCast();
+    delete old.cast[0].presentation;
+    const r = validateScript(old, "reel");
+    expect(r.ok && r.script.cast[0].presentation).toBe("neutral");
+    const bad = cloneCast();
+    bad.cast[1].presentation = "female";
+    expect(errorsOf(bad).join()).toMatch(/cast\.1\.presentation/);
+  });
+
+  it("offers presentation as an optional enum in the JSON schema", () => {
+    const member = scriptJsonSchema.properties.cast.items;
+    expect(member.properties.presentation).toEqual({ type: "string", enum: ["feminine", "masculine", "neutral"] });
+    expect(member.required).not.toContain("presentation");
+  });
+
   it("describes cast, requests and appear in the JSON schema without requiring them", () => {
     expect(scriptJsonSchema.required).not.toContain("cast");
     expect(Object.keys(scriptJsonSchema.properties)).toEqual(expect.arrayContaining(["cast", "assetRequests"]));

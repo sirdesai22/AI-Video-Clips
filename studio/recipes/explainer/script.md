@@ -49,4 +49,4 @@
 - last: spoken "[So the café can carry it, but only the shop can open it.]" · onScreen "[Sealed before it leaves]".
 
 ### People and assets
-- A person in a scene is defined in `cast` and placed with `appear` (pose and expression for the beat). Never describe a person, face or hand as shapes in `visual`. Other pictures (icons, backgrounds, logos, props) go in `assetRequests`.
+- A person in a scene is defined in `cast` and placed with `appear` (pose and expression for the beat). Set `presentation` to match the person you describe (feminine, masculine or neutral). Never describe a person, face or hand as shapes in `visual`. Other pictures (icons, backgrounds, logos, props) go in `assetRequests`.

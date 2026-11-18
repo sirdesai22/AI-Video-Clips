@@ -119,6 +119,7 @@
       "role": "bike mechanic",
       "age": "adult",
       "build": "average",
+      "presentation": "masculine",
       "skin": "#C68642",
       "hair": {
         "style": "short",
@@ -140,6 +141,7 @@
       "role": "his sister and partner",
       "age": "adult",
       "build": "slim",
+      "presentation": "feminine",
       "skin": "#F1C9A5",
       "hair": {
         "style": "ponytail",

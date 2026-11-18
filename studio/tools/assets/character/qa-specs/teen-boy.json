@@ -1,0 +1,11 @@
+{
+  "id": "leo",
+  "role": "teen boy with curly hair",
+  "age": "teen",
+  "build": "sturdy",
+  "skin": "#c68863",
+  "hair": { "style": "curly", "color": "#2a1b14" },
+  "outfit": { "top": "tshirt", "bottom": "shorts", "shoes": "sneakers", "topColor": "#2e9e8f", "bottomColor": "#8a6d4b", "shoeColor": "#f2f0ea" },
+  "poses": ["stand", "walk", "point", "hold", "sit", "wave", "think", "shrug"],
+  "expressions": ["neutral", "smile", "worried", "surprised", "determined"]
+}

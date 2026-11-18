@@ -1,0 +1,13 @@
+{
+  "id": "sam",
+  "role": "founder, the bearded adult man with glasses",
+  "age": "adult",
+  "build": "average",
+  "skin": "#e0ac8a",
+  "hair": { "style": "short", "color": "#3b2a20" },
+  "beard": "full",
+  "glasses": true,
+  "outfit": { "top": "hoodie", "bottom": "jeans", "shoes": "sneakers", "topColor": "#3f6e8c", "bottomColor": "#2f4a6b", "shoeColor": "#e8e4dc" },
+  "poses": ["stand", "walk", "point", "hold", "sit", "wave", "think", "shrug"],
+  "expressions": ["neutral", "smile", "worried", "surprised", "determined"]
+}

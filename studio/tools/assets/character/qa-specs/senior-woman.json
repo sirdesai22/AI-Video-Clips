@@ -1,0 +1,11 @@
+{
+  "id": "ruth",
+  "role": "senior woman with short grey hair",
+  "age": "senior",
+  "build": "sturdy",
+  "skin": "#f1c9a5",
+  "hair": { "style": "short", "color": "#c9c6c2" },
+  "outfit": { "top": "shirt", "bottom": "trousers", "shoes": "dress", "topColor": "#c75b4a", "bottomColor": "#4b4f58", "shoeColor": "#5a3b2a" },
+  "poses": ["stand", "walk", "point", "hold", "sit", "wave", "think", "shrug"],
+  "expressions": ["neutral", "smile", "worried", "surprised", "determined"]
+}

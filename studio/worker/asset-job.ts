@@ -77,7 +77,7 @@ const readHash = (dir: string) => { try { return fs.readFileSync(hashFile(dir), 
 function agentPrompt(script: Script, failed: string[], ai: boolean): string {
   const castLines = script.cast.map((c) => {
     const scenes = script.scenes.flatMap((sc, i) => (sc.appear.some((a) => a.ref === c.id) ? [i + 1] : []));
-    return `- \`${c.id}\`: ${oneLine(c.role, 80)}, ${c.age}, ${c.build}; scenes ${scenes.join(", ")}`;
+    return `- \`${c.id}\`: ${oneLine(c.role, 80)}, ${c.age}, ${c.build}, ${c.presentation}; scenes ${scenes.join(", ")}`;
   });
   const requestLines = script.assetRequests.map((r) => `- \`${r.id}\` (${r.kind}): ${oneLine(r.description, 200)}`);
   return renderPrompt("assets", {

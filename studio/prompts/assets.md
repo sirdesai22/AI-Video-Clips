@@ -18,13 +18,13 @@ Run each as `{{cli}} <command>`. Each prints one JSON object and exits non-zero 
 ## 1. Character QA
 Read `assets/_qa/characters.png` with Read and judge each person against this rubric:
 - reads as a person, not a diagram;
-- proportions suit the age and build;
+- proportions suit the age and build, and the figure reads as the listed presentation (feminine, masculine or neutral);
 - face is readable and the expression matches;
 - hands are present and not distorted;
 - clothing matches the role;
 - the same person across poses;
 - colours sit well on the look palette.
-If a person fails, edit their spec JSON (colours, hair, outfit) and re-run `character` and `sheet --all`, then read the sheet again. At most two fix rounds in total. After that keep what you have. Never draw or edit an SVG yourself.
+If a person fails, edit their spec JSON (colours, hair, outfit; a long or tied-back hairstyle helps a feminine read, a short one a masculine read) and re-run `character` and `sheet --all`, then read the sheet again. At most two fix rounds in total. After that keep what you have. Never draw or edit an SVG yourself.
 
 ## 2. Requests
 Serve each entry below with the matching command. Use the request's `id` for the asset id. When nothing can serve a request (no sign-in, offline, refused), record it with `status: "unavailable"` and a short `reason`. Never fake an asset, never substitute shapes.

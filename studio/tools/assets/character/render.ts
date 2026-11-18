@@ -30,9 +30,9 @@ export function renderVariant(spec: CharacterSpec, pose: PoseName, expression: E
   const f = face(ctx, ex);
   const body = [
     h.back ? group("hair-back", [h.back], headAt) : "",
-    leg(ctx, "l", k.legs.l),
-    leg(ctx, "r", k.legs.r),
-    group(undefined, [hips(ctx)], torsoAt),
+    leg(ctx, "l", k.legs.l, k.seated),
+    leg(ctx, "r", k.legs.r, k.seated),
+    group(undefined, [hips(ctx, k.seated)], torsoAt),
     group(undefined, [torso(ctx, k.shoulderLift)], torsoAt),
     group("head", [f.ears, f.skull, f.features, beard(ctx), f.eyes, f.mouth, h.front, ctx.spec.glasses ? glasses(ctx) : ""], headAt),
     drawArm(ctx, "l", k.arms.l),

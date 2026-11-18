@@ -38,7 +38,7 @@ function drawHand(ctx: Ctx, bones: ArmBones, side: Side): string {
   const fingerX = (i: number) => (t * pw * (3 - 2 * i)) / 8;
   const fingers = g.fingers.map(([splay, len], i) =>
     el("path", { d: capsule(len * HL, fr, fr * 0.88), fill: skin.base, transform: place(pt(fingerX(i), knuckleY), -t * splay) }));
-  const gaps = g.fingers.slice(0, 3).map(([splay, len], i) => {
+  const gaps = !g.gaps ? [] : g.fingers.slice(0, 3).map(([splay, len], i) => {
     const next = g.fingers[i + 1];
     const reach = Math.min(len, next[1]) * HL * 0.8;
     return el("path", {
@@ -52,7 +52,7 @@ function drawHand(ctx: Ctx, bones: ArmBones, side: Side): string {
   });
   const s = shadeSide(bones.lowerDeg + bones.handDeg);
   const shade = clipped(ctx.uid, palm, [fill(d`M${s * pw * 0.22} ${-HL}L${s * pw} ${-HL}L${s * pw} ${HL}L${s * pw * 0.22} ${HL}Z`, skin.shade)]);
-  return group(undefined, [thumb, ...fingers, fill(palm, skin.base), shade, ...gaps], place(pt(0, P.forearm), bones.handDeg));
+  return group(undefined, [thumb, ...fingers, fill(palm, skin.base), shade, ...gaps], place(pt(0, bones.forearmLen), bones.handDeg));
 }
 
 function elbowFolds(len: number, r: number, t: Tones, inner: number): string[] {
@@ -73,7 +73,7 @@ export function drawArm(ctx: Ctx, side: Side, bones: ArmBones): string {
   if (long) {
     upper.push(...segment(ctx, capsule(P.upperArm, rS, rE), P.upperArm, rS, rE, top, bones.upperDeg), ...elbowFolds(P.upperArm, rE, top, inner));
     const rCuff = P.rWrist + style.pad * 1.3;
-    const sleeveLen = P.forearm - P.H * 0.01;
+    const sleeveLen = bones.forearmLen - P.H * 0.01;
     lower.push(
       drawHand(ctx, bones, side),
       ...segment(ctx, capsule(sleeveLen, rE, rCuff, true), sleeveLen, rE, rCuff, top, bones.lowerDeg),
@@ -89,7 +89,7 @@ export function drawArm(ctx: Ctx, side: Side, bones: ArmBones): string {
     );
     lower.push(
       drawHand(ctx, bones, side),
-      ...segment(ctx, capsule(P.forearm, P.rElbow, P.rWrist), P.forearm, P.rElbow, P.rWrist, skin, bones.lowerDeg),
+      ...segment(ctx, capsule(bones.forearmLen, P.rElbow, P.rWrist), bones.forearmLen, P.rElbow, P.rWrist, skin, bones.lowerDeg),
     );
   }
 

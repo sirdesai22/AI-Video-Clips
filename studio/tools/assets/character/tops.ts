@@ -32,6 +32,8 @@ export const TOP_TABLE: Record<Top, TopStyle> = {
 export interface BottomStyle {
   /** How far down the leg the cloth reaches, as a fraction of thigh plus shin. 1 is the ankle. */
   reach: number;
+  /** The same, seated: a skirt then lies over the thighs instead of hanging. */
+  seatedReach: number;
   /** Hem radius at the ankle, as a fraction of the knee radius, for full-length legs. */
   hemFlare: number;
   pad: number;
@@ -42,10 +44,10 @@ export interface BottomStyle {
 }
 
 export const BOTTOM_TABLE: Record<Bottom, BottomStyle> = {
-  trousers: { reach: 1, hemFlare: 0.9, pad: 3, skirt: false, stitch: false, cuffed: false },
-  jeans: { reach: 1, hemFlare: 0.82, pad: 2, skirt: false, stitch: true, cuffed: true },
-  shorts: { reach: 0.33, hemFlare: 1, pad: 4, skirt: false, stitch: false, cuffed: false },
-  skirt: { reach: 0, hemFlare: 1, pad: 0, skirt: true, stitch: false, cuffed: false },
+  trousers: { seatedReach: 1, reach: 1, hemFlare: 0.9, pad: 3, skirt: false, stitch: false, cuffed: false },
+  jeans: { seatedReach: 1, reach: 1, hemFlare: 0.82, pad: 2, skirt: false, stitch: true, cuffed: true },
+  shorts: { seatedReach: 0.33, reach: 0.33, hemFlare: 1, pad: 4, skirt: false, stitch: false, cuffed: false },
+  skirt: { seatedReach: 0.3, reach: 0, hemFlare: 1, pad: 0, skirt: true, stitch: false, cuffed: false },
 };
 
 export interface ShoeStyle {

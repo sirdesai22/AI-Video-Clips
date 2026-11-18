@@ -3,16 +3,20 @@ import type { CharacterSpec } from "../contract";
 type PoseName = CharacterSpec["poses"][number];
 type ExpressionName = CharacterSpec["expressions"][number];
 
-export const HAND_SHAPES = ["relaxed", "open", "point", "grip"] as const;
+export const HAND_SHAPES = ["relaxed", "open", "palm", "point", "grip"] as const;
 export type HandShape = (typeof HAND_SHAPES)[number];
 
 /**
  * Angles are degrees from straight down. Positive swings the limb away from the body's midline,
  * negative swings it across the body. `lower` is the absolute angle of the forearm or shin, not the bend.
  */
-export interface ArmPose { upper: number; lower: number; hand: HandShape; turn?: number }
-/** `foreshorten` shortens the thigh for a leg that comes toward the viewer. `lift` tips the toe down. */
-export interface LegPose { upper: number; lower: number; foreshorten?: number; lift?: number }
+/** `foreshorten` shortens the forearm for a hand that comes toward the viewer. */
+export interface ArmPose { upper: number; lower: number; hand: HandShape; turn?: number; foreshorten?: number }
+/**
+ * `foreshorten` shortens the thigh for a leg that comes toward the viewer. `lift` tips the toe down.
+ * `toe` is the screen direction the foot points, 1 for the viewer's right; by default each foot points outward.
+ */
+export interface LegPose { upper: number; lower: number; foreshorten?: number; lift?: number; toe?: 1 | -1 }
 
 export interface Pose {
   /** Torso lean in degrees, positive toward the viewer's right. */
@@ -35,9 +39,9 @@ export const POSE_TABLE: Record<PoseName, Pose> = {
     legs: { l: REST_LEG, r: REST_LEG },
   },
   walk: {
-    lean: 2, headTilt: -1, shrug: 0, seated: false,
-    arms: { l: { upper: 16, lower: -22, hand: "relaxed" }, r: { upper: 20, lower: 30, hand: "relaxed" } },
-    legs: { l: { upper: 13, lower: 9 }, r: { upper: 7, lower: -16, foreshorten: 0.9, lift: 26 } },
+    lean: 3, headTilt: -1, shrug: 0, seated: false,
+    arms: { l: { upper: -4, lower: -26, hand: "relaxed" }, r: { upper: 10, lower: 2, hand: "relaxed" } },
+    legs: { l: { upper: 15, lower: 26, lift: 30, toe: 1 }, r: { upper: 19, lower: 12, toe: 1 } },
   },
   point: {
     lean: -2, headTilt: 4, shrug: 0, seated: false,
@@ -46,13 +50,13 @@ export const POSE_TABLE: Record<PoseName, Pose> = {
   },
   hold: {
     lean: 0, headTilt: 0, shrug: 0, seated: false,
-    arms: { l: { upper: 14, lower: -68, hand: "grip", turn: -20 }, r: { upper: 14, lower: -68, hand: "grip", turn: -20 } },
+    arms: { l: { upper: 8, lower: -44, hand: "grip", turn: -20, foreshorten: 0.6 }, r: { upper: 8, lower: -44, hand: "grip", turn: -20, foreshorten: 0.6 } },
     legs: { l: REST_LEG, r: REST_LEG },
   },
   sit: {
-    lean: 0, headTilt: 0, shrug: 0, seated: true,
-    arms: { l: { upper: 12, lower: -24, hand: "relaxed" }, r: { upper: 12, lower: -24, hand: "relaxed" } },
-    legs: { l: { upper: 16, lower: 2, foreshorten: 0.36 }, r: { upper: 16, lower: 2, foreshorten: 0.36 } },
+    lean: -2, headTilt: 2, shrug: 0, seated: true,
+    arms: { l: { upper: -4, lower: -50, hand: "relaxed", turn: -40, foreshorten: 0.8 }, r: { upper: 6, lower: 40, hand: "relaxed", turn: 30, foreshorten: 0.8 } },
+    legs: { l: { upper: -74, lower: -6, foreshorten: 0.94, toe: 1 }, r: { upper: 84, lower: 4, toe: 1 } },
   },
   wave: {
     lean: 1, headTilt: 3, shrug: 0, seated: false,
@@ -65,9 +69,9 @@ export const POSE_TABLE: Record<PoseName, Pose> = {
     legs: { l: REST_LEG, r: { upper: 7, lower: 4 } },
   },
   shrug: {
-    lean: 0, headTilt: -5, shrug: 0.09, seated: false,
-    arms: { l: { upper: 22, lower: 112, hand: "open", turn: -30 }, r: { upper: 22, lower: 112, hand: "open", turn: -30 } },
-    legs: { l: REST_LEG, r: REST_LEG },
+    lean: 0, headTilt: -6, shrug: 0.11, seated: false,
+    arms: { l: { upper: 10, lower: 78, hand: "palm", turn: 35, foreshorten: 0.78 }, r: { upper: 10, lower: 78, hand: "palm", turn: 35, foreshorten: 0.78 } },
+    legs: { l: REST_LEG, r: { upper: 6, lower: 2 } },
   },
 };
 
@@ -79,13 +83,16 @@ export interface HandGeometry {
   fingers: [[number, number], [number, number], [number, number], [number, number]];
   thumb: [number, number];
   thumbSide: 1 | -1;
+  /** Crease lines between fingers held together. Splayed fingers already show their gaps. */
+  gaps: boolean;
 }
 
 export const HAND_TABLE: Record<HandShape, HandGeometry> = {
-  relaxed: { fingers: [[5, 0.37], [1, 0.42], [-3, 0.39], [-7, 0.3]], thumb: [22, 0.32], thumbSide: 1 },
-  open: { fingers: [[15, 0.46], [4, 0.52], [-7, 0.48], [-20, 0.38]], thumb: [58, 0.36], thumbSide: -1 },
-  point: { fingers: [[2, 0.52], [0, 0.17], [-2, 0.16], [-4, 0.14]], thumb: [30, 0.22], thumbSide: -1 },
-  grip: { fingers: [[4, 0.24], [1, 0.26], [-2, 0.25], [-5, 0.21]], thumb: [38, 0.3], thumbSide: 1 },
+  relaxed: { fingers: [[5, 0.37], [1, 0.42], [-3, 0.39], [-7, 0.3]], thumb: [22, 0.32], thumbSide: 1, gaps: true },
+  open: { fingers: [[15, 0.46], [4, 0.52], [-7, 0.48], [-20, 0.38]], thumb: [58, 0.36], thumbSide: -1, gaps: false },
+  palm: { fingers: [[7, 0.42], [2, 0.48], [-3, 0.45], [-8, 0.36]], thumb: [48, 0.34], thumbSide: -1, gaps: true },
+  point: { fingers: [[2, 0.52], [0, 0.17], [-2, 0.16], [-4, 0.14]], thumb: [30, 0.22], thumbSide: -1, gaps: false },
+  grip: { fingers: [[4, 0.24], [1, 0.26], [-2, 0.25], [-5, 0.21]], thumb: [16, 0.3], thumbSide: 1, gaps: true },
 };
 
 /** Offsets are in heads. Brow values move the inner and outer ends down when positive. */

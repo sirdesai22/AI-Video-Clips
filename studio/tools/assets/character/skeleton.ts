@@ -11,6 +11,7 @@ export interface ArmBones {
   shoulder: Pt;
   elbow: Pt;
   wrist: Pt;
+  forearmLen: number;
   /** Screen rotation of each segment's local frame, whose +y runs down the bone. */
   upperDeg: number;
   lowerDeg: number;
@@ -26,6 +27,8 @@ export interface LegBones {
   upperDeg: number;
   lowerDeg: number;
   footDeg: number;
+  /** Screen direction the toe points, 1 for the viewer's right. */
+  toe: 1 | -1;
 }
 
 export interface Skeleton {
@@ -50,7 +53,8 @@ export function solve(P: Proportions, pose: Pose): Skeleton {
     const hip = add(origin, pt(s * P.hipHalf, 0));
     const knee = add(hip, bone(thighLen, -s * leg.upper));
     const ankle = add(knee, bone(P.shin, -s * leg.lower));
-    return { hip, knee, ankle, thighLen, upperDeg: -s * leg.upper, lowerDeg: -s * leg.lower, footDeg: s * (leg.lift ?? 0) };
+    const toe = leg.toe ?? s;
+    return { hip, knee, ankle, thighLen, upperDeg: -s * leg.upper, lowerDeg: -s * leg.lower, footDeg: toe * (leg.lift ?? 0), toe };
   };
 
   const lowestAnkle = Math.max(...SIDES.map((side) => legAt(side, pt(0, 0)).ankle.y));
@@ -65,8 +69,9 @@ export function solve(P: Proportions, pose: Pose): Skeleton {
     const lowerDeg = pose.lean - s * arm.lower;
     const shoulder = onTorso(pt(s * P.shoulderHalf, -P.spine - shoulderLift));
     const elbow = add(shoulder, bone(P.upperArm, upperDeg));
-    const wrist = add(elbow, bone(P.forearm, lowerDeg));
-    return { shoulder, elbow, wrist, upperDeg, lowerDeg, handDeg: -s * (arm.turn ?? 0), hand: arm.hand };
+    const forearmLen = P.forearm * (arm.foreshorten ?? 1);
+    const wrist = add(elbow, bone(forearmLen, lowerDeg));
+    return { shoulder, elbow, wrist, forearmLen, upperDeg, lowerDeg, handDeg: -s * (arm.turn ?? 0), hand: arm.hand };
   };
 
   const neck = onTorso(pt(0, -P.spine - P.neckLen));

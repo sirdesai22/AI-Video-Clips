@@ -184,7 +184,7 @@ type Beard = Exclude<Ctx["spec"]["beard"], "none">;
 const BEARD_TABLE: Record<Beard, { vol: number; chin: number; opacity: number }> = {
   stubble: { vol: 0, chin: 0, opacity: 0.3 },
   short: { vol: 0.015, chin: 0.03, opacity: 1 },
-  full: { vol: 0.035, chin: 0.1, opacity: 1 },
+  full: { vol: 0.02, chin: 0.05, opacity: 1 },
 };
 
 export function beard(ctx: Ctx): string {
@@ -195,10 +195,10 @@ export function beard(ctx: Ctx): string {
   const v = b.vol * H;
   const my = H * f.mouthY;
   const outerR = [pt(w * 0.97 + v * 0.3, H * 0.5), pt(w * j0 + v, H * 0.72), pt(w * j1 + v, H * 0.87 + b.chin * H * 0.4), pt(w * j2 * 0.85 + v, H * 0.98 + b.chin * H * 0.85)];
-  const innerR = [pt(w * 0.72, H * 0.68), pt(w * 0.42, my - H * 0.01), pt(w * 0.2, my + H * 0.05)];
+  const innerR = [pt(w * 0.74, H * 0.7), pt(w * 0.44, my - H * 0.005), pt(w * 0.2, my + H * 0.035)];
   const leftOuter = outerR.slice(1).map((p) => pt(-p.x, p.y));
   const path = spline([
-    pt(w * 0.9, H * 0.52), ...innerR, pt(0, my + H * 0.065), ...mirror(innerR), pt(-w * 0.9, H * 0.52),
+    pt(w * 0.9, H * 0.52), ...innerR, pt(0, my + H * 0.05), ...mirror(innerR), pt(-w * 0.9, H * 0.52),
     pt(-(w * 0.97 + v * 0.3), H * 0.5), ...leftOuter, pt(0, H + v + b.chin * H), ...[...outerR.slice(1)].reverse(), pt(w * 0.97 + v * 0.3, H * 0.5),
   ]);
   const stache = d`M${-H * 0.12} ${my + H * 0.01}Q${-H * 0.1} ${H * f.noseY + H * 0.035} 0 ${H * f.noseY + H * 0.05}Q${H * 0.1} ${H * f.noseY + H * 0.035} ${H * 0.12} ${my + H * 0.01}Q${H * 0.07} ${my - H * 0.022} 0 ${my - H * 0.018}Q${-H * 0.07} ${my - H * 0.022} ${-H * 0.12} ${my + H * 0.01}Z`;

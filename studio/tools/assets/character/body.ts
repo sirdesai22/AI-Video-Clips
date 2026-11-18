@@ -147,14 +147,14 @@ export function torso(ctx: Ctx, lift: number): string {
 }
 
 /** Trousers above the legs: the seat and fly, plus a belt when the top is tucked in. */
-export function hips(ctx: Ctx): string {
+export function hips(ctx: Ctx, seated: boolean): string {
   const { P } = ctx;
   const b = BOTTOM_TABLE[ctx.spec.outfit.bottom];
   const t = ctx.bottom;
   const top = TOP_TABLE[ctx.spec.outfit.top];
   const waistY = -P.waistUp + P.H * 0.12;
   if (b.skirt) {
-    const hem = P.thigh * 0.85;
+    const hem = seated ? P.rHip * 1.1 : P.thigh * 0.85;
     const wHem = P.hipHalf + P.rHip * 1.9;
     const skirt = d`M${-P.waistHalf} ${waistY}L${P.waistHalf} ${waistY}Q${P.hipHalf + P.rHip * 1.2} ${hem * 0.4} ${wHem} ${hem}Q0 ${hem + P.H * 0.06} ${-wHem} ${hem}Q${-P.hipHalf - P.rHip * 1.2} ${hem * 0.4} ${-P.waistHalf} ${waistY}Z`;
     const pleats = [-0.55, -0.15, 0.25, 0.62].map((x) => line(d`M${x * P.waistHalf} ${waistY + P.H * 0.1}L${x * wHem} ${hem + P.H * 0.02}`, t.seam, P.H * 0.012, { opacity: "0.7" }));
@@ -171,11 +171,11 @@ export function hips(ctx: Ctx): string {
   return group("hips", [twoTone(ctx, seat, t, -P.rHip * 0.7, 0), fly, ...belt]);
 }
 
-function shoe(ctx: Ctx, side: Side, foot: Pt, deg: number): string {
+function shoe(ctx: Ctx, bones: LegBones): string {
   const { P } = ctx;
   const st = SHOE_TABLE[ctx.spec.outfit.shoes];
   const t = ctx.shoe;
-  const u = SIGN[side];
+  const u = bones.toe;
   const rA = P.rAnkle + 2;
   const reach = rA + P.H * 0.2 * st.toe;
   const top = -st.shaft * P.H - P.H * 0.03;
@@ -203,15 +203,15 @@ function shoe(ctx: Ctx, side: Side, foot: Pt, deg: number): string {
     if (st.shaft > 0.1) parts.push(line(d`M${X(-rA * 1.0)} ${top + P.H * 0.05}L${X(rA * 1.0)} ${top + P.H * 0.05}`, t.seam, P.H * 0.014));
   }
   parts.push(fill(soleShape, soleColor));
-  return group(undefined, parts, place(foot, deg));
+  return group(undefined, parts, place(bones.ankle, bones.footDeg));
 }
 
-export function leg(ctx: Ctx, side: Side, bones: LegBones): string {
+export function leg(ctx: Ctx, side: Side, bones: LegBones, seated: boolean): string {
   const { P, skin } = ctx;
   const b = BOTTOM_TABLE[ctx.spec.outfit.bottom];
   const t = ctx.bottom;
   const total = bones.thighLen + P.shin;
-  const covered = b.reach * total;
+  const covered = (seated ? b.seatedReach : b.reach) * total;
   const thighSkin = segment(ctx, capsule(bones.thighLen, P.rHip, P.rKnee), bones.thighLen, P.rHip, P.rKnee, skin, bones.upperDeg);
   const shinSkin = segment(ctx, capsule(P.shin, P.rKnee, P.rAnkle), P.shin, P.rKnee, P.rAnkle, skin, bones.lowerDeg);
   const knee = ellipse(pt(0, -P.rKnee * 0.15), P.rKnee * 0.55, P.rKnee * 0.35, skin.shade, { opacity: "0.5" });
@@ -245,7 +245,7 @@ export function leg(ctx: Ctx, side: Side, bones: LegBones): string {
       );
     }
   }
-  const foot = shoe(ctx, side, bones.ankle, bones.footDeg);
+  const foot = shoe(ctx, bones);
   return group(`leg-${side}`, [
     group(`leg-${side}-upper`, [group(undefined, thigh, place(bones.hip, bones.upperDeg))]),
     group(`leg-${side}-lower`, [group(undefined, shin, place(bones.knee, bones.lowerDeg)), foot, group(undefined, shinCloth, place(bones.knee, bones.lowerDeg))]),

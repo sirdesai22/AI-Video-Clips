@@ -6,6 +6,7 @@ import { dbPath } from "./paths";
 import type {
   EventKind, Format, Job, JobKind, RecipeId, Render, ScriptRow, Video, VideoEvent, VideoOptions, VideoStatus,
 } from "./types";
+import { STOPPED_MESSAGE } from "./types";
 
 const newId = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 10);
 const now = () => new Date().toISOString();
@@ -208,11 +209,22 @@ export function requestStop(id: string): void {
   getDb().prepare(`UPDATE videos SET stop_requested = 1, updated_at = ? WHERE id = ?`).run(now(), id);
 }
 
-/** Fails the video's build jobs that no worker has claimed. Returns how many it cancelled. */
-export function cancelQueuedJobs(videoId: string): number {
+/** Fails the video's queued jobs of one kind that no worker has claimed. Returns how many it cancelled. */
+export function cancelQueuedJobs(videoId: string, kind: JobKind): number {
   return getDb()
-    .prepare(`UPDATE jobs SET state = 'failed', finished_at = ? WHERE video_id = ? AND kind = 'build' AND state = 'queued'`)
-    .run(now(), videoId).changes;
+    .prepare(`UPDATE jobs SET state = 'failed', finished_at = ? WHERE video_id = ? AND kind = ? AND state = 'queued'`)
+    .run(now(), videoId, kind).changes;
+}
+
+/** Ends a stopped script write. A rewrite keeps the script that was ready; a first script becomes a failure the owner can retry. */
+export function settleStoppedScript(videoId: string): void {
+  if ((getVideo(videoId)?.scriptVersion ?? 0) > 0) {
+    updateVideo(videoId, { status: "script_ready", error: null, stopRequested: false });
+    addEvent(videoId, "log", "stopped by you; kept the current script");
+    return;
+  }
+  updateVideo(videoId, { status: "script_failed", error: STOPPED_MESSAGE, stopRequested: false });
+  addEvent(videoId, "log", "stopped by you");
 }
 
 export function markInterrupted(): number {

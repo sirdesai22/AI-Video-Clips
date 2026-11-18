@@ -10,10 +10,10 @@ export async function processNext(): Promise<boolean> {
   const job = claimNextJob();
   if (!job) return false;
   try {
-    if (job.kind === "script") await runScriptJob(job);
-    else await runBuildJob(job);
+    const scriptStopped = job.kind === "script" && (await runScriptJob(job)) === "stopped";
+    if (job.kind !== "script") await runBuildJob(job);
     const v = getVideo(job.videoId);
-    finishJob(job.id, v && (v.status === "failed" || v.status === "script_failed" || v.status === "stopped") ? "failed" : "done");
+    finishJob(job.id, scriptStopped || (v && (v.status === "failed" || v.status === "script_failed" || v.status === "stopped")) ? "failed" : "done");
   } catch (e) {
     const msg = `Unexpected error: ${String(e).slice(0, 400)}`;
     updateVideo(job.videoId, { status: job.kind === "script" ? "script_failed" : "failed", error: msg });

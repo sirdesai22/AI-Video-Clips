@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { addEvent, addScript, getScript, getVideo, updateVideo } from "../lib/db";
+import { addEvent, addScript, getScript, getVideo, settleStoppedScript, updateVideo } from "../lib/db";
 import { getRecipe, recipeText, type Recipe } from "../lib/recipes";
 import { renderPrompt } from "../lib/prompts";
 import { videoDir } from "../lib/paths";
@@ -120,7 +120,8 @@ export function buildScriptPrompt(v: Video, previous: Script | null, note: strin
   });
 }
 
-export async function runScriptJob(job: Job, opts: { timeoutMs?: number } = {}): Promise<void> {
+/** Resolves `"stopped"` when the owner stopped the write, so the queue can mark the job failed. */
+export async function runScriptJob(job: Job, opts: { timeoutMs?: number } = {}): Promise<"stopped" | void> {
   const v = getVideo(job.videoId);
   if (!v) return;
   const { note } = job.payload as ScriptPayload;
@@ -129,15 +130,20 @@ export async function runScriptJob(job: Job, opts: { timeoutMs?: number } = {}):
   fs.mkdirSync(cwd, { recursive: true });
   updateVideo(v.id, { status: "scripting", error: null });
 
+  const stopRequested = () => getVideo(v.id)?.stopRequested === true;
+  const stopped = () => { settleStoppedScript(v.id); return "stopped" as const; };
   let errors: string[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (stopRequested()) return stopped();
     const r = await runClaude({
       cwd,
       prompt: buildScriptPrompt(v, previous, note ?? null, errors),
       args: ["--output-format", "json", "--json-schema", JSON.stringify(scriptJsonSchema),
         "--allowedTools", "WebFetch,WebSearch", ...modelArgs()],
       timeoutMs: opts.timeoutMs ?? SCRIPT_TIMEOUT_MS,
+      shouldStop: stopRequested,
     });
+    if (r.stopped) return stopped();
     if (r.timedOut) { errors = ["timed out"]; break; }
     let parsed: Record<string, unknown> | null = null;
     try { parsed = JSON.parse(r.stdout.trim().split("\n").pop() ?? ""); } catch { parsed = null; }

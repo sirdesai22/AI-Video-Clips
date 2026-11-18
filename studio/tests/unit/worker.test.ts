@@ -46,6 +46,22 @@ describe("processNext with a stop", () => {
   }, 30000);
 });
 
+describe("processNext with a stopped script", () => {
+  it("marks the script job failed and keeps a rewrite's script", async () => {
+    const v = db.createVideo({ format: "reel", input: "topic", options: {} });
+    db.enqueueJob(v.id, "script", {});
+    await processNext();
+    process.env.FAKE_HANG = "1";
+    db.enqueueJob(v.id, "script", { note: "punchier" });
+    db.updateVideo(v.id, { status: "scripting" });
+    setTimeout(() => db.requestStop(v.id), 300);
+    try { await processNext(); } finally { delete process.env.FAKE_HANG; }
+    expect(db.getVideo(v.id)).toMatchObject({ status: "script_ready", scriptVersion: 1, stopRequested: false });
+    const states = (db.getDb().prepare(`SELECT state FROM jobs WHERE video_id = ? AND kind = 'script' ORDER BY id`).all(v.id) as { state: string }[]).map((r) => r.state);
+    expect(states).toEqual(["done", "failed"]);
+  }, 30000);
+});
+
 describe("worker safety", () => {
   it("kills a stale agent process group and clears the pid file", async () => {
     const { spawn } = await import("node:child_process");

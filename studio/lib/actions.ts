@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  addScript, cancelQueuedJobs, enqueueJob, requestStop, getScript, getSetting, getVideo, listRenders, listScripts, updateVideo, createVideo,
+  addScript, cancelQueuedJobs, enqueueJob, requestStop, settleStoppedScript, getScript, getSetting, getVideo, listRenders, listScripts, updateVideo, createVideo,
 } from "./db";
 import { getRecipe, RECIPE_IDS } from "./recipes";
 import { LIMITS, validateScript, VOICE_RE, type Script } from "./script-schema";
@@ -63,7 +63,7 @@ export function scriptAction(id: string, body: unknown): ActionResult {
   if (a.action === "retry") {
     if (v.status !== "script_failed") return fail("Nothing to retry", 409);
     enqueueJob(v.id, "script", {});
-    return { ok: true, video: updateVideo(v.id, { status: "scripting", error: null }) };
+    return { ok: true, video: updateVideo(v.id, { status: "scripting", error: null, stopRequested: false }) };
   }
   if (v.status !== "script_ready") return fail("The script can't be changed right now", 409);
   switch (a.action) {
@@ -108,15 +108,19 @@ export function buildAction(id: string, body: unknown): ActionResult {
   return { ok: true, video: updateVideo(v.id, { status: "queued", error: null, stopRequested: false }) };
 }
 
-/** A queued build stops at once. A running one is flagged and the worker ends it within a second or so. */
+/** A queued job stops at once. A running one is flagged and the worker ends it within a second or so. */
 export function stopAction(id: string): ActionResult {
   const v = getVideo(id);
   if (!v) return fail("Video not found", 404);
-  if (v.status === "queued" && cancelQueuedJobs(id) > 0) {
+  if (v.status === "queued" && cancelQueuedJobs(id, "build") > 0) {
     return { ok: true, video: updateVideo(id, { status: "stopped", error: STOPPED_MESSAGE, stopRequested: false }) };
   }
-  // A queued video whose job the worker has just claimed is stopped by the worker, like a building one.
-  if (v.status !== "queued" && v.status !== "building") return fail("Nothing to stop", 409);
+  if (v.status === "scripting" && cancelQueuedJobs(id, "script") > 0) {
+    settleStoppedScript(id);
+    return { ok: true, video: getVideo(id)! };
+  }
+  // A queued or scripting video whose job the worker has just claimed is stopped by the worker.
+  if (v.status !== "queued" && v.status !== "building" && v.status !== "scripting") return fail("Nothing to stop", 409);
   requestStop(id);
   return { ok: true, video: getVideo(id)! };
 }

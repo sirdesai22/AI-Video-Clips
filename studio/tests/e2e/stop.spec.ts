@@ -68,3 +68,27 @@ test("a stopped video offers Resume", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
   await expect(page.getByText("Show details")).toBeVisible();
 });
+
+test("Stop shows while a script is being written and asks about the script", async ({ page }) => {
+  const state = await serve(page, { status: "scripting", stage: null, progress: 0, scriptVersion: 0 });
+  await page.goto("/v/stopdemo01");
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByText("Stop writing this script?")).toBeVisible();
+  await page.getByRole("group", { name: "Stop writing this script?" }).getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByText("Stopping…")).toBeVisible();
+  expect(state.stopPosts).toBe(1);
+});
+
+test("a stopped script offers Write the script again", async ({ page }) => {
+  await serve(page, { status: "script_failed", error: "Stopped by you", scriptVersion: 0 });
+  await page.goto("/v/stopdemo01");
+  await expect(page.getByRole("heading", { name: "You stopped the script" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Write the script again" })).toBeVisible();
+});
+
+test("other script failures keep their look", async ({ page }) => {
+  await serve(page, { status: "script_failed", error: "Couldn't write a script: timed out", scriptVersion: 0 });
+  await page.goto("/v/stopdemo01");
+  await expect(page.getByRole("heading", { name: "Couldn't write a script" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+});

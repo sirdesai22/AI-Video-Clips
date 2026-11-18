@@ -27,11 +27,12 @@ function StopControl({ video }: { video: Video }) {
     }
   }
   if (video.stopRequested) return <p className="text-sm text-muted" role="status">Stopping…</p>;
+  const question = video.status === "scripting" ? "Stop writing this script?" : "Stop making this video?";
   return (
     <div className="flex flex-col items-center gap-2">
       {asking ? (
-        <div className="flex items-center gap-3" role="group" aria-label="Stop making this video?">
-          <span className="text-sm">Stop making this video?</span>
+        <div className="flex items-center gap-3" role="group" aria-label={question}>
+          <span className="text-sm">{question}</span>
           <button className="btn-secondary" disabled={busy} onClick={stop}>Stop</button>
           <button className="btn-secondary" disabled={busy} onClick={() => { setAsking(false); setMsg(null); }}>Keep going</button>
         </div>
@@ -68,7 +69,7 @@ export default function BuildProgress({ video, events, scenes }: { video: Video;
         <p className="text-lg font-semibold">{label}…</p>
         <p className="text-sm text-muted">{video.status === "queued" ? "" : `${Math.floor(secs / 60)}m ${secs % 60}s · `}You can close this page; we&apos;ll keep going.</p>
       </div>
-      {(video.status === "queued" || video.status === "building") && <StopControl video={video} />}
+      {(video.status === "queued" || video.status === "building" || video.status === "scripting") && <StopControl video={video} />}
       <div className="w-full">
         <Disclosure summary="Show details">
           <div className="flex flex-col gap-3">

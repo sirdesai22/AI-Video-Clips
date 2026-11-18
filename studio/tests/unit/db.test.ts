@@ -186,8 +186,9 @@ describe("stop flag", () => {
     const running = db.enqueueJob(v.id, "build", {});
     db.claimNextJob();
     db.enqueueJob(v.id, "build", {});
-    expect(db.cancelQueuedJobs(v.id)).toBe(1);
-    expect(db.claimNextJob()).toBeNull();
+    db.enqueueJob(v.id, "script", {});
+    expect(db.cancelQueuedJobs(v.id, "build")).toBe(1);
+    expect(db.claimNextJob()?.kind).toBe("script");
     expect(running.id).toBeGreaterThan(0);
   });
 });

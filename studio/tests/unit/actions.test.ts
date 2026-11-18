@@ -179,10 +179,38 @@ describe("stopAction", () => {
     expect(stopAction(v.id)).toMatchObject({ ok: false, status: 409 });
     db.updateVideo(v.id, { status: "ready" });
     expect(stopAction(v.id)).toMatchObject({ ok: false, status: 409 });
-    db.updateVideo(v.id, { status: "scripting" });
+    db.updateVideo(v.id, { status: "script_failed" });
     expect(stopAction(v.id)).toMatchObject({ ok: false, status: 409 });
     expect(db.getVideo(v.id)!.stopRequested).toBe(false);
     expect(stopAction("nope")).toMatchObject({ ok: false, status: 404 });
+  });
+
+  it("stops a scripting video with a queued script job at once, cancelling only that job", () => {
+    const r = createVideoAction({ input: "a topic about bees" });
+    if (!r.ok) throw new Error("create failed");
+    db.enqueueJob(r.video.id, "build", { mode: "new" });
+    expect(stopAction(r.video.id)).toMatchObject({ ok: true, video: { status: "script_failed", error: "Stopped by you", stopRequested: false } });
+    const states = (db.getDb().prepare(`SELECT kind, state FROM jobs WHERE video_id = ? ORDER BY id`).all(r.video.id) as { kind: string; state: string }[]);
+    expect(states).toEqual([{ kind: "script", state: "failed" }, { kind: "build", state: "queued" }]);
+  });
+
+  it("returns a stopped queued rewrite to script_ready with the script kept", () => {
+    const v = withScript();
+    scriptAction(v.id, { action: "rewrite", note: "punchier" });
+    expect(stopAction(v.id)).toMatchObject({ ok: true, video: { status: "script_ready", scriptVersion: 1, error: null, stopRequested: false } });
+  });
+
+  it("flags a scripting video whose job is running", () => {
+    const r = createVideoAction({ input: "a topic about bees" });
+    if (!r.ok) throw new Error("create failed");
+    db.claimNextJob();
+    expect(stopAction(r.video.id)).toMatchObject({ ok: true, video: { status: "scripting", stopRequested: true } });
+  });
+
+  it("clears the flag when a stopped script is retried", () => {
+    const v = withScript();
+    db.updateVideo(v.id, { status: "script_failed", scriptVersion: 0, stopRequested: true });
+    expect(scriptAction(v.id, { action: "retry" })).toMatchObject({ ok: true, video: { status: "scripting", stopRequested: false } });
   });
 
   it("lets a stopped video be resumed, clearing the flag", () => {

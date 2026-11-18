@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import * as db from "../../lib/db";
 import { recipeText } from "../../lib/recipes";
+import { scriptAction } from "../../lib/actions";
 import { runScriptJob, buildScriptPrompt } from "../../worker/script-job";
 
 beforeEach(() => {
@@ -11,7 +12,7 @@ beforeEach(() => {
   process.env.AGENT = "fake";
   process.env.VIDEOS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "rs-videos-"));
 });
-afterEach(() => { delete process.env.AGENT; for (const k of ["FAKE_FAIL", "FAKE_INVALID", "FAKE_GARBAGE", "FAKE_HANG"]) delete process.env[k]; });
+afterEach(() => { delete process.env.AGENT; for (const k of ["FAKE_FAIL", "FAKE_INVALID", "FAKE_GARBAGE", "FAKE_HANG", "FAKE_DELAY_MS"]) delete process.env[k]; });
 
 function newVideo() {
   const v = db.createVideo({ format: "reel", input: "https://www.highagency.com/", options: { tone: "bold" } });
@@ -138,5 +139,59 @@ describe("runScriptJob", () => {
     const after = db.getVideo(v.id)!;
     expect(after.status).toBe("script_failed");
     expect(after.error).toContain("timed out");
+  });
+
+  describe("stopped by the owner", () => {
+    const scriptRows = (id: string) => (db.getDb().prepare(`SELECT COUNT(*) AS n FROM scripts WHERE video_id = ?`).get(id) as { n: number }).n;
+    const calls = (id: string) => {
+      const f = path.join(process.env.VIDEOS_DIR!, id, ".fake-calls.jsonl");
+      return fs.existsSync(f) ? fs.readFileSync(f, "utf8").split("\n").filter(Boolean).length : 0;
+    };
+
+    it("ends a running write fast as script_failed, with no retry and no new script", async () => {
+      process.env.FAKE_HANG = "1";
+      const v = newVideo();
+      const job = db.enqueueJob(v.id, "script", {});
+      setTimeout(() => db.requestStop(v.id), 300);
+      const t0 = Date.now();
+      expect(await runScriptJob(job)).toBe("stopped");
+      expect(Date.now() - t0).toBeLessThan(5000);
+      expect(db.getVideo(v.id)).toMatchObject({ status: "script_failed", error: "Stopped by you", stopRequested: false, scriptVersion: 0 });
+      expect(scriptRows(v.id)).toBe(0);
+    });
+
+    it("never starts the agent when the stop was already requested", async () => {
+      const v = newVideo();
+      const job = db.enqueueJob(v.id, "script", {});
+      db.requestStop(v.id);
+      expect(await runScriptJob(job)).toBe("stopped");
+      expect(calls(v.id)).toBe(0);
+      expect(db.getVideo(v.id)).toMatchObject({ status: "script_failed", stopRequested: false });
+    });
+
+    it("returns a stopped rewrite to script_ready and keeps the current script", async () => {
+      const v = newVideo();
+      await runScriptJob(db.enqueueJob(v.id, "script", {}));
+      expect(db.getVideo(v.id)).toMatchObject({ status: "script_ready", scriptVersion: 1 });
+      process.env.FAKE_HANG = "1";
+      const job = db.enqueueJob(v.id, "script", { note: "punchier" });
+      setTimeout(() => db.requestStop(v.id), 300);
+      expect(await runScriptJob(job)).toBe("stopped");
+      expect(db.getVideo(v.id)).toMatchObject({ status: "script_ready", scriptVersion: 1, error: null, stopRequested: false });
+      expect(scriptRows(v.id)).toBe(1);
+      expect(db.listEvents(v.id).some((e) => e.text === "stopped by you; kept the current script")).toBe(true);
+    });
+
+    it("writes the script when a stopped one is retried", async () => {
+      process.env.FAKE_HANG = "1";
+      const v = newVideo();
+      const job = db.enqueueJob(v.id, "script", {});
+      setTimeout(() => db.requestStop(v.id), 300);
+      await runScriptJob(job);
+      delete process.env.FAKE_HANG;
+      expect(scriptAction(v.id, { action: "retry" })).toMatchObject({ ok: true });
+      await runScriptJob(db.claimNextJob()!);
+      expect(db.getVideo(v.id)).toMatchObject({ status: "script_ready", scriptVersion: 1, error: null });
+    });
   });
 });

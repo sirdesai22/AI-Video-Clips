@@ -20,10 +20,10 @@ export interface AssetDeps {
   runCli: (args: string[], cwd: string, env: Record<string, string>) => Promise<CliResult>;
   runAgent: typeof runClaude;
 }
-export interface AssetOptions { timeoutMs?: number; log?: (line: string) => void }
+export interface AssetOptions { timeoutMs?: number; log?: (line: string) => void; shouldStop?: () => boolean }
 export type AssetOutcome =
   | { ok: true; status: "skipped-empty" | "skipped-unchanged" | "ran" }
-  | { ok: false; error: string };
+  | { ok: false; error: string; stopped?: true };
 
 export const assetAllowedTools = () => `Read,Write,Glob,Bash(npx tsx ${assetCliPath()}:*)`;
 
@@ -96,11 +96,13 @@ function agentPrompt(script: Script, failed: string[], ai: boolean): string {
 
 async function renderCharacters(
   script: Script, dir: string, deps: AssetDeps, env: Record<string, string>, log: (l: string) => void,
+  shouldStop: () => boolean,
 ): Promise<string[]> {
   const specDir = path.join(dir, "assets", "_spec");
   fs.mkdirSync(specDir, { recursive: true });
   const failed: string[] = [];
   for (const spec of characterSpecs(script)) {
+    if (shouldStop()) return failed;
     const rel = `assets/_spec/${spec.id}.json`;
     fs.writeFileSync(path.join(dir, rel), JSON.stringify(spec, null, 2));
     const r = await deps.runCli(["character", rel], dir, env);
@@ -120,6 +122,7 @@ async function renderCharacters(
       log(`character ${spec.id} could not be added to the manifest`);
     }
   }
+  if (shouldStop()) return failed;
   const sheet = await deps.runCli(["sheet", "--all"], dir, env);
   if (sheet.code !== 0) log(`contact sheet failed: ${oneLine(sheet.stderr || sheet.stdout, 160)}`);
   return failed;
@@ -152,7 +155,10 @@ export async function runAssetStage(
   fs.rmSync(path.join(projectDir, "assets", "manifest.json"), { force: true });
   fs.rmSync(hashFile(projectDir), { force: true });
 
-  const failed = await renderCharacters(script, projectDir, d, env, log);
+  const shouldStop = opts.shouldStop ?? (() => false);
+  const stoppedOutcome = { ok: false, error: "Stopped by you", stopped: true } as const;
+  const failed = await renderCharacters(script, projectDir, d, env, log, shouldStop);
+  if (shouldStop()) return stoppedOutcome;
 
   const timeoutMs = opts.timeoutMs ?? ASSET_TIMEOUT_MS;
   let agentError: string | null = null;
@@ -167,6 +173,7 @@ export async function runAssetStage(
     ],
     env,
     timeoutMs,
+    shouldStop,
     onLine: (line) => {
       const p = parseStreamLine(line);
       for (const t of p.texts) log(t);
@@ -174,6 +181,7 @@ export async function runAssetStage(
       if (p.result?.isError) agentError = p.result.text;
     },
   });
+  if (r.stopped) return stoppedOutcome;
   if (r.timedOut) {
     const mins = Math.max(1, Math.round(timeoutMs / 60000));
     return { ok: false, error: `Assets: took longer than ${mins} minute${mins === 1 ? "" : "s"} and was stopped` };

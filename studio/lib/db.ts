@@ -49,6 +49,13 @@ export function getDb(): Database.Database {
     // Upgrade only: the old hard-wired default voice becomes "let the script writer pick".
     db.exec(`DELETE FROM settings WHERE key='default_voice' AND value='am_michael'`);
   }
+  if (!cols.some((c) => c.name === "stop_requested")) {
+    try {
+      db.exec(`ALTER TABLE videos ADD COLUMN stop_requested INTEGER NOT NULL DEFAULT 0`);
+    } catch (e) {
+      if (!/duplicate column/i.test(String(e))) throw e;
+    }
+  }
   db.exec(`UPDATE videos SET format = 'landscape' WHERE format = 'explainer'`);
   return db;
 }
@@ -73,6 +80,7 @@ function toVideo(r: Row): Video {
     progress: r.progress as number,
     sessionId: (r.session_id as string) ?? null,
     error: (r.error as string) ?? null,
+    stopRequested: r.stop_requested === 1,
     scriptVersion: r.script_version as number,
     renderVersion: r.render_version as number,
     createdAt: r.created_at as string,
@@ -112,11 +120,11 @@ export function listVideos(limit = 30): Video[] {
 }
 
 export type VideoPatch = Partial<Pick<Video,
-  "title" | "status" | "stage" | "progress" | "sessionId" | "error" | "scriptVersion" | "renderVersion">>;
+  "title" | "status" | "stage" | "progress" | "sessionId" | "error" | "stopRequested" | "scriptVersion" | "renderVersion">>;
 
 const COLS: Record<keyof VideoPatch, string> = {
   title: "title", status: "status", stage: "stage", progress: "progress", sessionId: "session_id",
-  error: "error", scriptVersion: "script_version", renderVersion: "render_version",
+  error: "error", stopRequested: "stop_requested", scriptVersion: "script_version", renderVersion: "render_version",
 };
 
 export function updateVideo(id: string, patch: VideoPatch): Video {
@@ -125,7 +133,7 @@ export function updateVideo(id: string, patch: VideoPatch): Video {
     const sets = keys.map((k) => `${COLS[k]} = ?`).join(", ");
     getDb()
       .prepare(`UPDATE videos SET ${sets}, updated_at = ? WHERE id = ?`)
-      .run(...keys.map((k) => patch[k] ?? null), now(), id);
+      .run(...keys.map((k) => (typeof patch[k] === "boolean" ? Number(patch[k]) : patch[k] ?? null)), now(), id);
   }
   const v = getVideo(id);
   if (!v) throw new Error(`video ${id} not found`);
@@ -196,16 +204,29 @@ export function finishJob(id: number, state: "done" | "failed"): void {
   getDb().prepare(`UPDATE jobs SET state = ?, finished_at = ? WHERE id = ?`).run(state, now(), id);
 }
 
+export function requestStop(id: string): void {
+  getDb().prepare(`UPDATE videos SET stop_requested = 1, updated_at = ? WHERE id = ?`).run(now(), id);
+}
+
+/** Fails the video's build jobs that no worker has claimed. Returns how many it cancelled. */
+export function cancelQueuedJobs(videoId: string): number {
+  return getDb()
+    .prepare(`UPDATE jobs SET state = 'failed', finished_at = ? WHERE video_id = ? AND kind = 'build' AND state = 'queued'`)
+    .run(now(), videoId).changes;
+}
+
 export function markInterrupted(): number {
   const d = getDb();
   const running = d.prepare(`SELECT * FROM jobs WHERE state = 'running'`).all() as Row[];
   for (const r of running) {
     finishJob(r.id as number, "failed");
+    if (getVideo(r.video_id as string)?.status === "stopped") continue;
     updateVideo(r.video_id as string, {
       status: r.kind === "script" ? "script_failed" : "interrupted",
       error: "Stopped because the app restarted",
     });
   }
+  d.prepare(`UPDATE videos SET stop_requested = 0 WHERE status != 'building' AND stop_requested = 1`).run();
   return running.length;
 }
 

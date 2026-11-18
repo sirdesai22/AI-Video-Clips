@@ -13,7 +13,7 @@ export async function processNext(): Promise<boolean> {
     if (job.kind === "script") await runScriptJob(job);
     else await runBuildJob(job);
     const v = getVideo(job.videoId);
-    finishJob(job.id, v && (v.status === "failed" || v.status === "script_failed") ? "failed" : "done");
+    finishJob(job.id, v && (v.status === "failed" || v.status === "script_failed" || v.status === "stopped") ? "failed" : "done");
   } catch (e) {
     const msg = `Unexpected error: ${String(e).slice(0, 400)}`;
     updateVideo(job.videoId, { status: job.kind === "script" ? "script_failed" : "failed", error: msg });

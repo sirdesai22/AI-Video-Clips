@@ -30,6 +30,22 @@ describe("processNext", () => {
   });
 });
 
+describe("processNext with a stop", () => {
+  it("leaves the video stopped and the job failed", async () => {
+    process.env.FAKE_DELAY_MS = "400";
+    const v = db.createVideo({ format: "reel", input: "topic", options: {} });
+    db.enqueueJob(v.id, "script", {});
+    await processNext();
+    db.updateVideo(v.id, { status: "queued" });
+    db.enqueueJob(v.id, "build", { mode: "new" });
+    setTimeout(() => db.requestStop(v.id), 700);
+    try { await processNext(); } finally { delete process.env.FAKE_DELAY_MS; }
+    expect(db.getVideo(v.id)).toMatchObject({ status: "stopped", stopRequested: false });
+    const states = (db.getDb().prepare(`SELECT state FROM jobs WHERE video_id = ? AND kind = 'build'`).all(v.id) as { state: string }[]).map((r) => r.state);
+    expect(states).toEqual(["failed"]);
+  }, 30000);
+});
+
 describe("worker safety", () => {
   it("kills a stale agent process group and clears the pid file", async () => {
     const { spawn } = await import("node:child_process");

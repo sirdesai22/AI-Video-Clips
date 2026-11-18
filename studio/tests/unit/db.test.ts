@@ -131,3 +131,63 @@ describe("events and settings", () => {
     expect(db.getSetting("k")).toBe("w");
   });
 });
+
+describe("stop flag", () => {
+  const mk = () => db.createVideo({ format: "reel", input: "x", options: {} });
+
+  it("defaults to not requested and round-trips through updateVideo", () => {
+    const v = mk();
+    expect(v.stopRequested).toBe(false);
+    db.requestStop(v.id);
+    expect(db.getVideo(v.id)!.stopRequested).toBe(true);
+    expect(db.updateVideo(v.id, { stopRequested: false }).stopRequested).toBe(false);
+  });
+
+  it("adds the column to an old database, keeps its rows unrequested, and reopens cleanly", () => {
+    const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mig-")), "old.db");
+    const old = new Database(f);
+    old.exec(`CREATE TABLE videos (
+      id TEXT PRIMARY KEY, format TEXT NOT NULL, input TEXT NOT NULL, options TEXT NOT NULL,
+      title TEXT, status TEXT NOT NULL, stage TEXT, progress INTEGER NOT NULL DEFAULT 0,
+      session_id TEXT, error TEXT, script_version INTEGER NOT NULL DEFAULT 0,
+      render_version INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+      INSERT INTO videos (id, format, input, options, status, created_at, updated_at)
+        VALUES ('old1', 'reel', 'x', '{}', 'ready', 't', 't');`);
+    old.close();
+    const prev = process.env.DB_PATH;
+    process.env.DB_PATH = f;
+    try {
+      db.closeDb();
+      expect(db.getVideo("old1")?.stopRequested).toBe(false);
+      db.requestStop("old1");
+      db.closeDb();
+      expect(db.getVideo("old1")?.stopRequested).toBe(true);
+    } finally {
+      db.closeDb();
+      if (prev === undefined) delete process.env.DB_PATH; else process.env.DB_PATH = prev;
+    }
+  });
+
+  it("restart leaves a stopped video alone and clears a leftover flag on a video that is not building", () => {
+    const stopped = mk();
+    db.updateVideo(stopped.id, { status: "stopped", error: "Stopped by you" });
+    db.enqueueJob(stopped.id, "build", { mode: "new" });
+    db.claimNextJob();
+    const ready = mk();
+    db.updateVideo(ready.id, { status: "ready" });
+    db.requestStop(ready.id);
+    db.markInterrupted();
+    expect(db.getVideo(stopped.id)).toMatchObject({ status: "stopped", error: "Stopped by you" });
+    expect(db.getVideo(ready.id)!.stopRequested).toBe(false);
+  });
+
+  it("cancels only queued jobs", () => {
+    const v = mk();
+    const running = db.enqueueJob(v.id, "build", {});
+    db.claimNextJob();
+    db.enqueueJob(v.id, "build", {});
+    expect(db.cancelQueuedJobs(v.id)).toBe(1);
+    expect(db.claimNextJob()).toBeNull();
+    expect(running.id).toBeGreaterThan(0);
+  });
+});

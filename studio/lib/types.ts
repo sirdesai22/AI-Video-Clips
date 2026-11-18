@@ -2,7 +2,8 @@ export type Format = "reel" | "landscape";
 export type RecipeId = "explainer" | "product-launch" | "motion-graphic" | "data-story" | "pr-video" | "custom";
 export type VideoStatus =
   | "scripting" | "script_ready" | "script_failed"
-  | "queued" | "building" | "ready" | "failed" | "interrupted";
+  | "queued" | "building" | "ready" | "failed" | "interrupted" | "stopped";
+export const STOPPED_MESSAGE = "Stopped by you";
 export type JobKind = "script" | "build";
 export type JobState = "queued" | "running" | "done" | "failed";
 export type EventKind = "stage" | "log" | "error";
@@ -32,6 +33,7 @@ export interface Video {
   progress: number;
   sessionId: string | null;
   error: string | null;
+  stopRequested: boolean;
   scriptVersion: number;
   renderVersion: number;
   createdAt: string;

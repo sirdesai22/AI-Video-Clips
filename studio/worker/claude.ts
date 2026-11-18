@@ -11,9 +11,11 @@ export interface RunOptions {
   env?: Record<string, string>;
   timeoutMs: number;
   onLine?: (line: string) => void;
+  /** Polled every 500 ms while the agent runs; true kills it and resolves with `stopped`. */
+  shouldStop?: () => boolean;
 }
 
-export interface RunResult { code: number | null; timedOut: boolean; stdout: string; stderr: string }
+export interface RunResult { code: number | null; timedOut: boolean; stopped?: boolean; stdout: string; stderr: string }
 
 export function claudeCommand(): { cmd: string; preArgs: string[] } {
   if (process.env.AGENT === "fake") {
@@ -35,6 +37,7 @@ export function runClaude(o: RunOptions): Promise<RunResult> {
     let stderr = "";
     let buf = "";
     let timedOut = false;
+    let stopped = false;
     let done = false;
 
     let child: ChildProcess;
@@ -57,6 +60,10 @@ export function runClaude(o: RunOptions): Promise<RunResult> {
     const killGroup = (sig: NodeJS.Signals) => {
       try { process.kill(-child.pid!, sig); } catch { /* already gone */ }
     };
+    const terminate = () => {
+      killGroup("SIGTERM");
+      setTimeout(() => killGroup("SIGKILL"), 5000).unref();
+    };
     const onParentExit = () => killGroup("SIGKILL");
     process.once("exit", onParentExit);
 
@@ -70,6 +77,7 @@ export function runClaude(o: RunOptions): Promise<RunResult> {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      clearInterval(stopPoll);
       clearTimeout(graceTimer);
       process.removeListener("exit", onParentExit);
       try { fs.rmSync(agentPidFile(), { force: true }); } catch { /* best effort */ }
@@ -77,14 +85,23 @@ export function runClaude(o: RunOptions): Promise<RunResult> {
       child.stderr?.destroy();
       if (buf.trim()) emit(buf.trim());
       buf = "";
-      resolve({ code: exitCode, timedOut, stdout, stderr });
+      resolve({ code: exitCode, timedOut, stopped, stdout, stderr });
     };
 
     const timer = setTimeout(() => {
       timedOut = true;
-      killGroup("SIGTERM");
-      setTimeout(() => killGroup("SIGKILL"), 5000).unref();
+      clearInterval(stopPoll);
+      terminate();
     }, o.timeoutMs);
+
+    const stopPoll = o.shouldStop && setInterval(() => {
+      let stop = false;
+      try { stop = o.shouldStop!() === true; } catch { /* a broken check must not kill the run */ }
+      if (!stop || done || timedOut) return;
+      stopped = true;
+      clearInterval(stopPoll);
+      terminate();
+    }, 500);
 
     child.stdout!.setEncoding("utf8");
     child.stderr!.setEncoding("utf8");

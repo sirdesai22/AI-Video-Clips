@@ -17,6 +17,7 @@ export default function VideoView({ id }: { id: string }) {
       return <ResultView detail={detail} events={events} onChange={refresh} />;
     case "failed":
     case "interrupted":
+    case "stopped":
     case "script_failed":
       return <FailedView video={video} events={events} onChange={refresh} />;
     default:

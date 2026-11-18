@@ -5,6 +5,7 @@ import path from "node:path";
 import * as db from "../../lib/db";
 import { projectDir, rendersDir } from "../../lib/paths";
 import { RECIPE_IDS, recipeText } from "../../lib/recipes";
+import { buildAction } from "../../lib/actions";
 import { runBuildJob, prepareProject, buildPrompt, ALLOWED_TOOLS } from "../../worker/build-job";
 import { oneLine } from "../../worker/project";
 import { fakeCli } from "../fixtures/fake-asset-cli";
@@ -23,6 +24,7 @@ afterEach(() => {
   delete process.env.AGENT;
   delete process.env.FAKE_FAIL;
   delete process.env.FAKE_HANG;
+  delete process.env.FAKE_DELAY_MS;
   delete process.env.FAKE_ASSETS;
   delete process.env.VIDEOS_DIR;
   fs.rmSync(tmp, { recursive: true, force: true });
@@ -336,4 +338,56 @@ describe("runBuildJob with a cast script", () => {
     expect(fs.existsSync(path.join(projectDir(v.id), ".fake-asset-calls.jsonl"))).toBe(false);
     expect(briefOf(v.id)).not.toContain("## Assets in this video");
   });
+});
+
+describe("stopping a build", () => {
+  const rendersOf = (id: string) => db.getDb().prepare(`SELECT COUNT(*) AS n FROM renders WHERE video_id = ?`).get(id) as { n: number };
+
+  it("ends stopped mid-run with no render, then resumes to ready", async () => {
+    process.env.FAKE_DELAY_MS = "400";
+    const v = readyVideo();
+    setTimeout(() => db.requestStop(v.id), 700);
+    const first = db.enqueueJob(v.id, "build", { mode: "new" });
+    db.claimNextJob();
+    await runBuildJob(first);
+    const stopped = db.getVideo(v.id)!;
+    expect(stopped).toMatchObject({ status: "stopped", error: "Stopped by you", stopRequested: false, renderVersion: 0 });
+    expect(rendersOf(v.id).n).toBe(0);
+    expect(fs.existsSync(path.join(rendersDir(v.id), "v1.mp4"))).toBe(false);
+    expect(db.listEvents(v.id).some((e) => e.kind === "log" && e.text === "stopped by you")).toBe(true);
+    expect(db.listEvents(v.id).some((e) => e.kind === "error")).toBe(false);
+
+    delete process.env.FAKE_DELAY_MS;
+    expect(buildAction(v.id, { action: "retry" })).toMatchObject({ ok: true });
+    await runBuildJob(db.claimNextJob()!);
+    expect(db.getVideo(v.id)).toMatchObject({ status: "ready", renderVersion: 1 });
+    expect(arg(calls(v.id).at(-1)!.argv, "--resume")).toBe("fake-session");
+  }, 30000);
+
+  it("honours a stop that arrived before the agent started", async () => {
+    const v = readyVideo();
+    db.requestStop(v.id);
+    await runBuildJob(db.enqueueJob(v.id, "build", { mode: "new" }));
+    expect(db.getVideo(v.id)).toMatchObject({ status: "stopped", stopRequested: false });
+    expect(fs.existsSync(path.join(projectDir(v.id), ".fake-calls.jsonl"))).toBe(false);
+  });
+
+  it("ends the build when the stop arrives during the asset stage", async () => {
+    const castScript = JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures/script-cast.json"), "utf8"));
+    const v0 = db.createVideo({ format: "reel", input: "x", options: {} });
+    const v = db.updateVideo(v0.id, { status: "queued", scriptVersion: db.addScript(v0.id, castScript, null) });
+    process.env.FAKE_HANG = "1";
+    const { runClaude } = await import("../../worker/claude");
+    const t0 = Date.now();
+    await runBuildJob(db.enqueueJob(v.id, "build", { mode: "new" }), {
+      assetDeps: {
+        runCli: fakeCli().runCli,
+        runAgent: (o) => { setTimeout(() => db.requestStop(v.id), 300); return runClaude(o); },
+      },
+    });
+    expect(Date.now() - t0).toBeLessThan(5000);
+    expect(db.getVideo(v.id)).toMatchObject({ status: "stopped", error: "Stopped by you", stopRequested: false });
+    expect(db.listEvents(v.id).some((e) => e.kind === "error")).toBe(false);
+    expect(fs.existsSync(path.join(projectDir(v.id), ".fake-calls.jsonl"))).toBe(false);
+  }, 30000);
 });

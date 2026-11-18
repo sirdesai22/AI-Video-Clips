@@ -9,7 +9,7 @@ import { withLookDefaults } from "../lib/look-defaults";
 import { getRecipe } from "../lib/recipes";
 import { parseStreamLine, progressAtStart, stageIndex, type StageName } from "../lib/stages";
 import type { Script } from "../lib/script-schema";
-import type { BuildPayload, Job, Video } from "../lib/types";
+import { STOPPED_MESSAGE, type BuildPayload, type Job, type Video } from "../lib/types";
 import { modelArgs, runClaude } from "./claude";
 import { runAssetStage, type AssetDeps } from "./asset-job";
 import { appendAssetsToBrief, captionsOn, prepareProject as prepareProjectRaw } from "./project";
@@ -74,8 +74,16 @@ export async function runBuildJob(
   // A resumed session already read BRIEF.md; keep it as the agent saw it.
   const keepBrief = payload.mode === "revise" || (payload.mode === "retry" && resume);
 
+  const stopRequested = () => getVideo(v.id)?.stopRequested === true;
+  const markStopped = () => {
+    fs.rmSync(renderAbs, { force: true });
+    updateVideo(v.id, { status: "stopped", error: STOPPED_MESSAGE, stopRequested: false });
+    addEvent(v.id, "log", "stopped by you");
+  };
+
   updateVideo(v.id, { status: "building", stage: "starting", progress: 0, error: null });
   addEvent(v.id, "log", `build ${payload.mode} → ${renderRel}`);
+  if (stopRequested()) return markStopped();
 
   let cwd: string;
   try {
@@ -84,6 +92,7 @@ export async function runBuildJob(
     updateVideo(v.id, { status: "failed", error: `Couldn't set up the project: ${String(e).slice(0, 300)}` });
     return;
   }
+  if (stopRequested()) return markStopped();
 
   // A revise or a resumed retry already has its assets; only a fresh build makes them.
   if (!resume && payload.mode !== "revise" && (script.cast.length > 0 || script.assetRequests.length > 0)) {
@@ -92,7 +101,9 @@ export async function runBuildJob(
     const assets = await runAssetStage(v, script, cwd, opts.assetDeps, {
       timeoutMs: opts.assetTimeoutMs,
       log: (line) => addEvent(v.id, "log", line),
+      shouldStop: stopRequested,
     });
+    if (!assets.ok && assets.stopped) return markStopped();
     if (!assets.ok) {
       updateVideo(v.id, { status: "failed", error: assets.error });
       addEvent(v.id, "error", assets.error);
@@ -100,6 +111,7 @@ export async function runBuildJob(
     }
     addEvent(v.id, "log", `assets ${assets.status}`);
   }
+  if (stopRequested()) return markStopped();
   appendAssetsToBrief(cwd, script);
 
   const prompt = payload.mode === "revise"
@@ -122,6 +134,7 @@ export async function runBuildJob(
     ],
     env: { HYPERFRAMES_PYTHON: kokoroPython(), RENDER_PATH: renderAbs },
     timeoutMs,
+    shouldStop: stopRequested,
     onLine: (line) => {
       const p = parseStreamLine(line);
       if (p.sessionId) updateVideo(v.id, { sessionId: p.sessionId });
@@ -136,9 +149,11 @@ export async function runBuildJob(
     },
   });
 
+  if (r.stopped) return markStopped();
+
   const ok = !r.timedOut && r.code === 0 && !resultError && (await finalizeRender(v.id, renderAbs));
   if (ok) {
-    updateVideo(v.id, { status: "ready", stage: "done", progress: 100, error: null });
+    updateVideo(v.id, { status: "ready", stage: "done", progress: 100, error: null, stopRequested: false });
     addEvent(v.id, "stage", "done");
     return;
   }

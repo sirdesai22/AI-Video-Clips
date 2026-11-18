@@ -9,6 +9,7 @@ import { getRecipe } from "../../lib/recipes";
 import type { Script } from "../../lib/script-schema";
 import type { Video } from "../../lib/types";
 import { characterAsset, fakeCli } from "../fixtures/fake-asset-cli";
+import { runClaude } from "../../worker/claude";
 import { assetAllowedTools, characterSpecs, runAssetStage, type AssetDeps } from "../../worker/asset-job";
 
 const fixture = (name: string) => JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures", name), "utf8"));
@@ -159,6 +160,32 @@ describe("runAssetStage", () => {
     process.env.FAKE_HANG = "1";
     const out = await stage(castScript(), { runCli: fakeCli().runCli }, { timeoutMs: 300 });
     expect(out).toEqual({ ok: false, error: "Assets: took longer than 1 minute and was stopped" });
+  }, 15000);
+});
+
+describe("runAssetStage stop", () => {
+  const stopped = { ok: false, error: "Stopped by you", stopped: true };
+
+  it("starts no agent when the stop is already requested", async () => {
+    const cli = fakeCli();
+    fs.writeFileSync(path.join(dir, "SCRIPT.json"), "{}");
+    const out = await runAssetStage(video, castScript(), dir, { runCli: cli.runCli }, { shouldStop: () => true });
+    expect(out).toEqual(stopped);
+    expect(cli.calls).toEqual([]);
+    expect(agentCalls()).toEqual([]);
+  });
+
+  it("kills a running agent and reports a stop, not a timeout", async () => {
+    process.env.FAKE_HANG = "1";
+    let flag = false;
+    fs.writeFileSync(path.join(dir, "SCRIPT.json"), "{}");
+    const t0 = Date.now();
+    const out = await runAssetStage(video, castScript(), dir, {
+      runCli: fakeCli().runCli,
+      runAgent: (o) => { setTimeout(() => { flag = true; }, 300); return runClaude(o); },
+    }, { shouldStop: () => flag });
+    expect(out).toEqual(stopped);
+    expect(Date.now() - t0).toBeLessThan(5000);
   }, 15000);
 });
 

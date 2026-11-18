@@ -9,6 +9,7 @@ const LABELS: Record<VideoStatus, string> = {
   ready: "Ready",
   failed: "Failed",
   interrupted: "Interrupted",
+  stopped: "Stopped",
 };
 
 export function StatusChip({ status, progress }: { status: VideoStatus; progress?: number }) {

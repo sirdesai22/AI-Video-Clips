@@ -66,6 +66,29 @@ describe("runClaude", () => {
     expect(Date.now() - t0).toBeLessThan(8000);
   });
 
+  it("kills the agent promptly when shouldStop turns true and stops polling afterwards", async () => {
+    process.env.FAKE_HANG = "1";
+    let flag = false;
+    let calls = 0;
+    setTimeout(() => { flag = true; }, 300);
+    const t0 = Date.now();
+    const r = await runClaude({ cwd: dir, prompt: "x", args: [], timeoutMs: 20000, shouldStop: () => { calls++; return flag; } });
+    expect(r.stopped).toBe(true);
+    expect(r.timedOut).toBe(false);
+    expect(Date.now() - t0).toBeLessThan(3000);
+    const pid = Number(/pid:(\d+)/.exec(r.stderr)![1]);
+    expect(() => process.kill(pid, 0)).toThrow();
+    const seen = calls;
+    await new Promise((res) => setTimeout(res, 1200));
+    expect(calls).toBe(seen);
+  });
+
+  it("does not report a stop for a run that finishes on its own, and survives a throwing check", async () => {
+    const r = await runClaude({ cwd: dir, prompt: "build", args: ["--output-format", "stream-json"], timeoutMs: 20000, shouldStop: () => { throw new Error("boom"); } });
+    expect(r.code).toBe(0);
+    expect(r.stopped).toBe(false);
+  });
+
   it("survives an onLine that throws", async () => {
     const r = await runClaude({
       cwd: dir, prompt: "build", args: ["--output-format", "stream-json"], timeoutMs: 20000,

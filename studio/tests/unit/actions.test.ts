@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as db from "../../lib/db";
 import { withLookDefaults } from "../../lib/look-defaults";
-import { buildAction, createVideoAction, scriptAction, videoDetail } from "../../lib/actions";
+import { buildAction, createVideoAction, scriptAction, stopAction, videoDetail } from "../../lib/actions";
 
 const script = JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures/script.json"), "utf8"));
 
@@ -151,5 +151,45 @@ describe("videoDetail", () => {
     expect(d.scripts).toHaveLength(1);
     expect(d.renders[0]).toEqual({ version: 1, url: `/api/media/${v.id}/v1.mp4`, posterUrl: `/api/media/${v.id}/v1.jpg`, durationS: 12 });
     expect(videoDetail("missing")).toBeNull();
+  });
+});
+
+describe("stopAction", () => {
+  const jobState = (id: string) => (db.getDb().prepare(`SELECT state FROM jobs WHERE video_id = ? AND kind = 'build'`).all(id) as { state: string }[]).map((r) => r.state);
+
+  it("stops a queued build at once and cancels its job", () => {
+    const v = withScript();
+    scriptAction(v.id, { action: "approve" });
+    const r = stopAction(v.id);
+    expect(r).toMatchObject({ ok: true, video: { status: "stopped", error: "Stopped by you", stopRequested: false } });
+    expect(jobState(v.id)).toEqual(["failed"]);
+    expect(db.claimNextJob()?.kind).toBe("script");
+    expect(db.claimNextJob()).toBeNull();
+  });
+
+  it("flags a building video for the worker and is harmless twice", () => {
+    const v = withScript();
+    db.updateVideo(v.id, { status: "building" });
+    expect(stopAction(v.id)).toMatchObject({ ok: true, video: { status: "building", stopRequested: true } });
+    expect(stopAction(v.id)).toMatchObject({ ok: true, video: { status: "building", stopRequested: true } });
+  });
+
+  it("refuses when there is nothing to stop", () => {
+    const v = withScript();
+    expect(stopAction(v.id)).toMatchObject({ ok: false, status: 409 });
+    db.updateVideo(v.id, { status: "ready" });
+    expect(stopAction(v.id)).toMatchObject({ ok: false, status: 409 });
+    db.updateVideo(v.id, { status: "scripting" });
+    expect(stopAction(v.id)).toMatchObject({ ok: false, status: 409 });
+    expect(db.getVideo(v.id)!.stopRequested).toBe(false);
+    expect(stopAction("nope")).toMatchObject({ ok: false, status: 404 });
+  });
+
+  it("lets a stopped video be resumed, clearing the flag", () => {
+    const v = withScript();
+    db.updateVideo(v.id, { status: "stopped", sessionId: "s1", stopRequested: true });
+    expect(buildAction(v.id, { action: "retry" })).toMatchObject({ ok: true, video: { status: "queued", stopRequested: false } });
+    db.claimNextJob();
+    expect(db.claimNextJob()?.payload).toEqual({ mode: "retry" });
   });
 });

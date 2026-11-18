@@ -364,6 +364,23 @@ describe("stopping a build", () => {
     expect(arg(calls(v.id).at(-1)!.argv, "--resume")).toBe("fake-session");
   }, 30000);
 
+  it("keeps the finished video when a revise is stopped", async () => {
+    const v = readyVideo();
+    const first = db.enqueueJob(v.id, "build", { mode: "new" });
+    db.claimNextJob();
+    await runBuildJob(first);
+    expect(db.getVideo(v.id)).toMatchObject({ status: "ready", renderVersion: 1 });
+
+    process.env.FAKE_DELAY_MS = "400";
+    expect(buildAction(v.id, { action: "revise", request: "slower ending" })).toMatchObject({ ok: true });
+    setTimeout(() => db.requestStop(v.id), 700);
+    await runBuildJob(db.claimNextJob()!);
+
+    expect(db.getVideo(v.id)).toMatchObject({ status: "ready", renderVersion: 1, stopRequested: false, error: null });
+    expect(rendersOf(v.id).n).toBe(1);
+    expect(fs.existsSync(path.join(rendersDir(v.id), "v2.mp4"))).toBe(false);
+  }, 30000);
+
   it("honours a stop that arrived before the agent started", async () => {
     const v = readyVideo();
     db.requestStop(v.id);

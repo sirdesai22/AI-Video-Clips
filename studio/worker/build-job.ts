@@ -77,6 +77,11 @@ export async function runBuildJob(
   const stopRequested = () => getVideo(v.id)?.stopRequested === true;
   const markStopped = () => {
     fs.rmSync(renderAbs, { force: true });
+    if (payload.mode === "revise" && v.renderVersion > 0) {
+      updateVideo(v.id, { status: "ready", stage: "done", progress: 100, error: null, stopRequested: false });
+      addEvent(v.id, "log", "stopped by you; kept the previous version");
+      return;
+    }
     updateVideo(v.id, { status: "stopped", error: STOPPED_MESSAGE, stopRequested: false });
     addEvent(v.id, "log", "stopped by you");
   };

@@ -43,3 +43,6 @@
 - look: ground [#7A2E1D], ink [#FBEFD9], accent [#F2B33D]; type "[rounded heavy sans, titles 8% of frame height]"; captionStyle "caption-weight-shift"; voiceTone "[warm older male, slow]"; musicMood "[soft acoustic guitar, 75 bpm, under -18 dB]".
 - 1: spoken "[It's four in the morning, and the dough has been rising since midnight.]" · onScreen "[4:00 AM]" · visual "[close on floured hands folding dough on a wooden bench, flour drifting in the beam of one bulb, a kitchen timer reading 4:00]".
 - last: spoken "[Forty years, and the first loaf still comes out at six.]" · onScreen "[Every morning since [1985]]" · visual "[the loaf set on the bench where the dough was, steam rising; the line lands and holds]".
+
+### People and assets
+- A person in a scene is defined in `cast` and placed with `appear` (pose and expression for the beat). Never describe a person, face or hand as shapes in `visual`. Other pictures (icons, backgrounds, logos, props) go in `assetRequests`.

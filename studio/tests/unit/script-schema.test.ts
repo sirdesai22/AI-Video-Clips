@@ -9,6 +9,8 @@ const validateScript = (raw: unknown, format: Format, recipe: RecipeId = "explai
   validate(raw, { format, recipe: getRecipe(recipe) });
 
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures/script.json"), "utf8"));
+const castFixture = JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures/script-cast.json"), "utf8"));
+const cloneCast = () => JSON.parse(JSON.stringify(castFixture));
 const clone = () => JSON.parse(JSON.stringify(fixture));
 
 describe("validateScript", () => {
@@ -126,5 +128,66 @@ describe("scriptJsonSchema", () => {
     expect(scriptJsonSchema.required).toEqual(
       ["title", "idea", "angle", "voice", "look", "concept", "estSeconds", "scenes", "sources", "claims"],
     );
+  });
+});
+
+describe("cast and assets", () => {
+  const errorsOf = (s: unknown) => {
+    const r = validateScript(s, "reel");
+    return r.ok ? [] : r.errors;
+  };
+
+  it("accepts a cast script and an old script without the new fields", () => {
+    expect(validateScript(castFixture, "reel").ok).toBe(true);
+    const old = validateScript(fixture, "reel");
+    expect(old.ok).toBe(true);
+    if (old.ok) {
+      expect(old.script.cast).toEqual([]);
+      expect(old.script.assetRequests).toEqual([]);
+      expect(old.script.scenes[0].appear).toEqual([]);
+    }
+  });
+
+  it("rejects more than 4 cast members and more than 8 requests", () => {
+    const s = cloneCast();
+    s.cast = Array.from({ length: 5 }, (_, i) => ({ ...s.cast[0], id: `person-${i}` }));
+    s.scenes[0].appear = s.cast.map((c: { id: string }) => ({ ref: c.id, pose: "stand", expression: "neutral" }));
+    expect(errorsOf(s).join()).toMatch(/^cast:/);
+    const t = cloneCast();
+    t.assetRequests = Array.from({ length: 9 }, (_, i) => ({ id: `icon-${i}`, kind: "icon", description: "lucide: star" }));
+    expect(errorsOf(t).join()).toMatch(/^assetRequests:/);
+  });
+
+  it("rejects a duplicate id across cast and requests", () => {
+    const s = cloneCast();
+    s.assetRequests[0].id = "milo";
+    expect(errorsOf(s).join()).toMatch(/"milo" is used twice/);
+  });
+
+  it("rejects an appear ref that is not a cast id", () => {
+    const s = cloneCast();
+    s.scenes[1].appear[0].ref = "ghost";
+    expect(errorsOf(s).join()).toMatch(/scenes\.1\.appear\.0\.ref: "ghost" is not a cast id/);
+  });
+
+  it("rejects a cast member who appears in no scene", () => {
+    const s = cloneCast();
+    for (const sc of s.scenes) sc.appear = sc.appear.filter((a: { ref: string }) => a.ref !== "wren");
+    expect(errorsOf(s).join()).toMatch(/"wren" appears in no scene/);
+  });
+
+  it("rejects a bad pose and a short hex", () => {
+    const s = cloneCast();
+    s.scenes[0].appear[0].pose = "dance";
+    s.cast[0].skin = "#abc";
+    const e = errorsOf(s).join();
+    expect(e).toMatch(/scenes\.0\.appear\.0\.pose/);
+    expect(e).toMatch(/cast\.0\.skin/);
+  });
+
+  it("describes cast, requests and appear in the JSON schema without requiring them", () => {
+    expect(scriptJsonSchema.required).not.toContain("cast");
+    expect(Object.keys(scriptJsonSchema.properties)).toEqual(expect.arrayContaining(["cast", "assetRequests"]));
+    expect(scriptJsonSchema.properties.scenes.items.properties.appear.type).toBe("array");
   });
 });

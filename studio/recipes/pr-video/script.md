@@ -48,3 +48,6 @@
 - 1: spoken "[Exporting a big project used to freeze at ninety-nine percent.]" · onScreen "[Stuck at 99%]" · visual "[an export progress bar stuck at 99%, the cursor spinning]".
 - 3: spoken "[The fix streams the file in chunks instead of loading it all at once.]" · onScreen "[Stream, don't load]" · visual "[src/export.ts, the hunk: '- const data = await readAll(file)' / '+ for await (const chunk of stream(file))' …]" · block "code-diff".
 - last: spoken "[It ships in version [2.4], thanks to [Ana Ruiz] and [Tom Lee].]" · onScreen "[v2.4.0 · owner/repo]" · visual "[the version and repo land and hold]".
+
+### People and assets
+- A person in a scene is defined in `cast` and placed with `appear` (pose and expression for the beat). Never describe a person, face or hand as shapes in `visual`. Other pictures (icons, backgrounds, logos, props) go in `assetRequests`.

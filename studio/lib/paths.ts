@@ -19,3 +19,4 @@ export const kokoroPython = () =>
 export const promptsDir = () => path.join(studioRoot(), "prompts");
 export const recipesDir = () => path.join(studioRoot(), "recipes");
 export const fixturesDir = () => path.join(studioRoot(), "tests", "fixtures");
+export const assetCliPath = () => path.join(studioRoot(), "tools", "assets", "cli.ts");

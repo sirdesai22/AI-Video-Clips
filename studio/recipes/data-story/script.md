@@ -45,3 +45,6 @@
 - 1: spoken "[In 2019, six percent of workdays happened at home.]" · onScreen "[6% in 2019]" · visual "[a sunlit kitchen table filling the frame, a closed laptop on it, a wall calendar showing 2019; the 6% lands on the laptop lid; source line under it]".
 - 2: spoken "[By 2024, it was twenty-eight percent.]" · onScreen "[28% by 2024]" · visual "[a line draws from 2019 to 2024; the end value counts up to [28%] in about 1.4 s, then holds; source line: 'Source: [name], [year]']" · block "data-chart".
 - last: spoken "[The office didn't disappear. It moved into the spare room.]" · onScreen "[The office moved home]" · visual "[the settled chart, the 2024 point in the accent]".
+
+### People and assets
+- No people here: leave `cast` empty and every `appear` empty. List only an icon or a logo you really need in `assetRequests`; type, charts and diagrams need none.

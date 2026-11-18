@@ -9,7 +9,16 @@ export const DEFAULT_CONCEPT: Script["concept"] = {
   device: "Type carries the argument", form: "One frame that rebuilds", spectacle: "the key line lands",
 };
 
-/** Scripts saved before look/concept existed lack them; fill neutral defaults so they can be edited and saved. */
-export function withLookDefaults(script: Omit<Script, "look" | "concept"> & Partial<Pick<Script, "look" | "concept">>): Script {
-  return { ...script, look: script.look ?? { ...DEFAULT_LOOK }, concept: script.concept ?? { ...DEFAULT_CONCEPT } };
+/** Scripts saved before look, concept, cast, assetRequests or appear existed lack them; fill neutral defaults so they can be edited and saved. */
+export function withLookDefaults(
+  script: Omit<Script, "look" | "concept" | "cast" | "assetRequests"> & Partial<Pick<Script, "look" | "concept" | "cast" | "assetRequests">>,
+): Script {
+  return {
+    ...script,
+    look: script.look ?? { ...DEFAULT_LOOK },
+    concept: script.concept ?? { ...DEFAULT_CONCEPT },
+    cast: script.cast ?? [],
+    assetRequests: script.assetRequests ?? [],
+    scenes: script.scenes.map((sc) => ({ ...sc, appear: sc.appear ?? [] })),
+  };
 }

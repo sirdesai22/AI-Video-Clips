@@ -11,7 +11,8 @@ import { parseStreamLine, progressAtStart, stageIndex, type StageName } from "..
 import type { Script } from "../lib/script-schema";
 import type { BuildPayload, Job, Video } from "../lib/types";
 import { modelArgs, runClaude } from "./claude";
-import { captionsOn, prepareProject as prepareProjectRaw } from "./project";
+import { runAssetStage, type AssetDeps } from "./asset-job";
+import { appendAssetsToBrief, captionsOn, prepareProject as prepareProjectRaw } from "./project";
 
 const run = promisify(execFile);
 export const BUILD_TIMEOUT_MS = 45 * 60 * 1000;
@@ -52,7 +53,10 @@ export async function finalizeRender(videoId: string, renderPath: string): Promi
   return true;
 }
 
-export async function runBuildJob(job: Job, opts: { timeoutMs?: number } = {}): Promise<void> {
+export async function runBuildJob(
+  job: Job,
+  opts: { timeoutMs?: number; assetTimeoutMs?: number; assetDeps?: Partial<AssetDeps> } = {},
+): Promise<void> {
   const timeoutMs = opts.timeoutMs ?? BUILD_TIMEOUT_MS;
   const v = getVideo(job.videoId);
   if (!v) return;
@@ -80,6 +84,23 @@ export async function runBuildJob(job: Job, opts: { timeoutMs?: number } = {}): 
     updateVideo(v.id, { status: "failed", error: `Couldn't set up the project: ${String(e).slice(0, 300)}` });
     return;
   }
+
+  // A revise or a resumed retry already has its assets; only a fresh build makes them.
+  if (!resume && payload.mode !== "revise" && (script.cast.length > 0 || script.assetRequests.length > 0)) {
+    updateVideo(v.id, { stage: "assets", progress: progressAtStart("assets") });
+    addEvent(v.id, "stage", "assets");
+    const assets = await runAssetStage(v, script, cwd, opts.assetDeps, {
+      timeoutMs: opts.assetTimeoutMs,
+      log: (line) => addEvent(v.id, "log", line),
+    });
+    if (!assets.ok) {
+      updateVideo(v.id, { status: "failed", error: assets.error });
+      addEvent(v.id, "error", assets.error);
+      return;
+    }
+    addEvent(v.id, "log", `assets ${assets.status}`);
+  }
+  appendAssetsToBrief(cwd, script);
 
   const prompt = payload.mode === "revise"
     ? renderPrompt("revise", { request: payload.request ?? "", renderPath: renderRel })

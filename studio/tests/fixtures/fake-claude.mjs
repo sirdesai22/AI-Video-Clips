@@ -33,6 +33,14 @@ if (args.includes("--json-schema")) {
   process.exit(0);
 }
 
+if (prompt.includes("ASSET STAGE")) {
+  fs.appendFileSync(path.join(process.cwd(), ".fake-asset-calls.jsonl"), JSON.stringify({ argv: args, prompt, env: { ASSET_AI: process.env.ASSET_AI } }) + "\n");
+  if (process.env.FAKE_ASSETS !== "none") writeFakeAssets();
+  console.log(JSON.stringify({ type: "system", subtype: "init", session_id: "fake-asset-session" }));
+  console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "Assets ready", session_id: "fake-asset-session" }));
+  process.exit(0);
+}
+
 fs.appendFileSync(path.join(process.cwd(), ".fake-calls.jsonl"), JSON.stringify({ argv: args, prompt }) + "\n");
 const delay = Number(process.env.FAKE_DELAY_MS ?? 0);
 for (const line of fs.readFileSync(path.join(here, "build-stream.jsonl"), "utf8").split("\n").filter(Boolean)) {
@@ -42,4 +50,32 @@ for (const line of fs.readFileSync(path.join(here, "build-stream.jsonl"), "utf8"
   }
   console.log(line);
   if (delay) await sleep(delay);
+}
+
+function writeFakeAssets() {
+  const script = JSON.parse(fs.readFileSync(path.join(process.cwd(), "SCRIPT.json"), "utf8"));
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>';
+  const file = (rel) => {
+    fs.mkdirSync(path.dirname(path.join(process.cwd(), rel)), { recursive: true });
+    fs.writeFileSync(path.join(process.cwd(), rel), svg);
+    return { path: rel, width: 10, height: 10, format: "svg" };
+  };
+  const assets = [];
+  for (const c of script.cast ?? []) {
+    const uses = script.scenes.flatMap((sc) => (sc.appear ?? []).filter((a) => a.ref === c.id));
+    const poses = [...new Set(uses.map((u) => u.pose))];
+    const expressions = [...new Set(uses.map((u) => u.expression))];
+    assets.push({
+      kind: "character", id: c.id, spec: { ...c, poses, expressions }, rig: file(`assets/characters/${c.id}/rig.json`).path,
+      variants: uses.map((u) => ({
+        pose: u.pose, expression: u.expression,
+        file: file(`assets/characters/${c.id}/${u.pose}-${u.expression}.svg`), anchors: { feet: { x: 5, y: 10 } },
+      })),
+    });
+  }
+  for (const r of script.assetRequests ?? []) {
+    assets.push({ kind: r.kind, id: r.id, description: r.description, provider: "icons", license: "ISC", status: "ready", file: file(`assets/${r.kind}s/${r.id}.svg`) });
+  }
+  fs.mkdirSync(path.join(process.cwd(), "assets"), { recursive: true });
+  fs.writeFileSync(path.join(process.cwd(), "assets", "manifest.json"), JSON.stringify({ version: 1, assets }, null, 2));
 }

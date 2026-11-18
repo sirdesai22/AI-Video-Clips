@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { test, expect } from "@playwright/test";
 
 test("reel: script → edit → approve → result → change", async ({ page }) => {
@@ -38,4 +40,34 @@ test("reel: script → edit → approve → result → change", async ({ page })
   await page.getByPlaceholder(/slower ending/).fill("slower ending");
   await page.getByRole("button", { name: "Make this change" }).click();
   await expect(page.getByRole("link", { name: "Download" })).toHaveAttribute("href", /v2\.mp4/, { timeout: 60_000 });
+});
+
+test("cast script shows a Cast panel and old scripts still render", async ({ page, request }) => {
+  const cast = JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures/script-cast.json"), "utf8"));
+  const make = async () => {
+    const r = await request.post("/api/videos", { data: { format: "reel", recipe: "explainer", input: "https://www.highagency.com/" } });
+    const { video } = await r.json();
+    await expect.poll(async () => (await (await request.get(`/api/videos/${video.id}`)).json()).video.status, { timeout: 30_000 }).toBe("script_ready");
+    return video.id as string;
+  };
+
+  const plainId = await make();
+  await page.goto(`/v/${plainId}`);
+  await expect(page.getByRole("heading", { name: "The 59 seconds that made flight" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Look" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Cast" })).toHaveCount(0);
+
+  const castId = await make();
+  await page.route(`**/api/videos/${castId}`, async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    body.script.script = cast;
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.goto(`/v/${castId}`);
+  const panel = page.getByRole("region", { name: "Cast" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText("bike mechanic · adult · average")).toBeVisible();
+  await expect(panel.getByTestId("swatch")).toHaveCount(6);
+  await expect(page.getByText("milo · point · determined")).toBeVisible();
 });

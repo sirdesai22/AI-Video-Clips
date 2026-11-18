@@ -11,7 +11,7 @@ Work only in this folder. Run no command other than `{{cli}} <command> ...` (the
 Run each as `{{cli}} <command>`. Each prints one JSON object and exits non-zero on failure.
 - `character assets/_spec/<id>.json` renders every pose and expression as SVG and prints the asset. Save that output to `assets/_spec/<id>.asset.json`, then `manifest add assets/_spec/<id>.asset.json`.
 - `sheet --all` rewrites the contact sheet in `assets/_qa/`.
-- `icon <lucide-name> [--color #hex] [--size n]`, `background <theme> [--colors a,b]`, `logo <domain>`, `find <kind> "<query>"`, `generate <kind> "<prompt>"` each write a file and print an asset. Save the output to a JSON file under `assets/_spec/` and `manifest add` it.
+- `icon <lucide-name> --id <request id> [--color #hex] [--size n]`, `background <theme> [--colors a,b]`, `logo <domain> --id <request id>`, `find <kind> "<query>" --id <request id>`, `generate <kind> "<prompt>" --id <request id>` each write a file and record the asset in the manifest themselves. Run each once with the request's id. Never run them to explore: every call adds a manifest entry. `find`, `generate` and `logo` refuse to run without `--id`.
 - `manifest validate` checks `assets/manifest.json`; `manifest show` prints it.
 {{aiLine}}
 

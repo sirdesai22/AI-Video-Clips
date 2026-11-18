@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AGES, BEARDS, BOTTOMS, BUILDS, CharacterAssetSchema, CharacterSpecSchema, EXPRESSIONS, HAIR_STYLES, POSES, PRESENTATIONS, SHOES, TOPS,
   type CharacterSpec, type CommandContext,
@@ -48,11 +48,17 @@ const pick = <T>(list: readonly T[], i: number): T => list[i % list.length];
 
 function context(cwd: string) {
   const lines: string[] = [];
-  const ctx: CommandContext = { cwd, env: process.env, log: (l) => { lines.push(l); } };
+  vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
+    lines.push(String(chunk).trim());
+    return true;
+  });
+  const ctx: CommandContext = { cwd, env: process.env, log: () => {} };
   return { lines, ctx };
 }
 
 describe("character kit", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("renders every pose and expression for every age and build as well-formed SVG with the named groups", () => {
     let n = 0;
     for (const age of AGES) {

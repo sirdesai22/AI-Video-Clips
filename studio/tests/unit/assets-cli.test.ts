@@ -115,7 +115,7 @@ describe("background", () => {
 describe("logo", () => {
   it("adopts the media-use result into assets/logos", async () => {
     const { exec, calls } = fakeExec({ resolveFile: { rel: ".media/images/logo_001.png", bytes: pngBytes(200, 100) } });
-    const { code, json } = await run(["logo", "www.stripe.com"], exec);
+    const { code, json } = await run(["logo", "www.stripe.com", "--id", "www-stripe-com"], exec);
     expect(code).toBe(0);
     expect(json).toMatchObject({ id: "www-stripe-com", provider: "logo-cascade", status: "ready" });
     expect(json.file).toMatchObject({ path: "assets/logos/www-stripe-com.png", width: 200, height: 100 });
@@ -124,7 +124,7 @@ describe("logo", () => {
 
   it("records a favicon-only result as unavailable", async () => {
     const { exec } = fakeExec({ resolveFile: { rel: ".media/images/logo_001.ico", bytes: Buffer.from("ico") } });
-    const { code, json } = await run(["logo", "example.com"], exec);
+    const { code, json } = await run(["logo", "example.com", "--id", "example-com"], exec);
     expect(code).toBe(0);
     expect(json.status).toBe("unavailable");
   });
@@ -133,7 +133,7 @@ describe("logo", () => {
 describe("find and generate", () => {
   it("find with an unsigned session records unavailable and returns 0", async () => {
     const { exec, calls } = fakeExec({ signedIn: false });
-    const { code, json } = await run(["find", "prop", "red toolbox"], exec);
+    const { code, json } = await run(["find", "prop", "red toolbox", "--id", "red-toolbox"], exec);
     expect(code).toBe(0);
     expect(json).toMatchObject({ status: "unavailable", reason: "not signed in to HeyGen", provider: "heygen-search" });
     expect(calls).toHaveLength(1);
@@ -142,19 +142,19 @@ describe("find and generate", () => {
 
   it("find places a match under assets/props", async () => {
     const { exec } = fakeExec({ resolveFile: { rel: ".media/images/image_001.png", bytes: pngBytes(640, 480) } });
-    const { json } = await run(["find", "prop", "red toolbox"], exec);
+    const { json } = await run(["find", "prop", "red toolbox", "--id", "red-toolbox"], exec);
     expect(json).toMatchObject({ status: "ready", file: { path: "assets/props/red-toolbox.png", width: 640, height: 480 } });
   });
 
   it("find refuses to pass off an existing project file as a HeyGen result", async () => {
     const { exec } = fakeExec({ resolveFile: { rel: "assets/icons/rocket.svg", bytes: Buffer.from("<svg/>") } });
-    const { json } = await run(["find", "icon", "rocket"], exec);
+    const { json } = await run(["find", "icon", "rocket", "--id", "rocket-find"], exec);
     expect(json.status).toBe("unavailable");
   });
 
   it("generate refuses without ASSET_AI and never calls generate", async () => {
     const { exec, calls } = fakeExec();
-    const { code, json } = await run(["generate", "prop", "a red toolbox"], exec, {});
+    const { code, json } = await run(["generate", "prop", "a red toolbox", "--id", "red-toolbox"], exec, {});
     expect(code).toBe(0);
     expect(json).toMatchObject({ status: "unavailable", reason: "AI image generation is off" });
     expect(calls.some((a) => a[2] === "generate")).toBe(false);
@@ -167,12 +167,21 @@ describe("find and generate", () => {
   });
 
   it("generate not signed in is unavailable even with ASSET_AI=1", async () => {
-    const { json } = await run(["generate", "prop", "a red toolbox"], fakeExec({ signedIn: false }).exec, { ASSET_AI: "1" });
+    const { json } = await run(["generate", "prop", "a red toolbox", "--id", "red-toolbox"], fakeExec({ signedIn: false }).exec, { ASSET_AI: "1" });
     expect(json.reason).toBe("not signed in to HeyGen");
   });
 
+  it("find, generate and logo refuse to guess an id", async () => {
+    for (const args of [["find", "prop", "red toolbox"], ["generate", "prop", "red toolbox"], ["logo", "stripe.com"]]) {
+      const { code, json } = await run(args, fakeExec().exec, { ASSET_AI: "1" });
+      expect(code).toBe(1);
+      expect(json.error).toMatch(/--id/);
+    }
+    expect(readManifest(cwd).assets).toHaveLength(0);
+  });
+
   it("rejects a kind the provider cannot serve", async () => {
-    const { code, json } = await run(["generate", "logo", "stripe"], fakeExec().exec, { ASSET_AI: "1" });
+    const { code, json } = await run(["generate", "logo", "stripe", "--id", "stripe"], fakeExec().exec, { ASSET_AI: "1" });
     expect(code).toBe(1);
     expect(json.error).toMatch(/cannot serve/);
   });

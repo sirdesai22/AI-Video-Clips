@@ -1,11 +1,11 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { CharacterAssetSchema, CharacterSpecSchema, EXPRESSIONS, POSES, type CharacterAsset, type Command, type CommandContext } from "../contract";
+import { CharacterAssetSchema, CharacterSpecSchema, EXPRESSIONS, POSES, type CharacterAsset, type Command } from "../contract";
 import { poseAnchors, renderVariant } from "./render";
 import { CANVAS } from "./svg";
 
-const fail = (ctx: CommandContext, error: string): number => {
-  ctx.log(JSON.stringify({ error }));
+const fail = (error: string): number => {
+  process.stdout.write(JSON.stringify({ error }) + "\n");
   return 1;
 };
 
@@ -31,13 +31,13 @@ async function readSpec(file: string) {
 
 export const characterCommand: Command = async (args, ctx) => {
   const specArg = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--out");
-  if (!specArg) return fail(ctx, "usage: character <spec.json> [--out assets/characters]");
+  if (!specArg) return fail("usage: character <spec.json> [--out assets/characters]");
   const read = await readSpec(path.resolve(ctx.cwd, specArg));
-  if (!read.spec) return fail(ctx, read.error);
+  if (!read.spec) return fail(read.error);
   const spec = read.spec;
   const dir = path.resolve(ctx.cwd, option(args, "--out") ?? "assets/characters", spec.id);
   const rel = (file: string) => path.relative(ctx.cwd, file).split(path.sep).join("/");
-  if (!rel(dir).startsWith("assets/")) return fail(ctx, `--out must be inside assets/, got ${rel(dir)}`);
+  if (!rel(dir).startsWith("assets/")) return fail(`--out must be inside assets/, got ${rel(dir)}`);
 
   await mkdir(dir, { recursive: true });
   const poses = POSES.filter((p) => spec.poses.includes(p));
@@ -56,7 +56,7 @@ export const characterCommand: Command = async (args, ctx) => {
   await writeFile(rigFile, JSON.stringify(rig, null, 2) + "\n");
 
   const asset = CharacterAssetSchema.parse({ kind: "character", id: spec.id, spec, rig: rel(rigFile), variants });
-  ctx.log(JSON.stringify(asset));
+  process.stdout.write(JSON.stringify(asset) + "\n");
   return 0;
 };
 

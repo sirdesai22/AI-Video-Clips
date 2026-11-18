@@ -14,11 +14,6 @@ export interface Deps {
   exec: Exec;
 }
 
-const slugify = (text: string) => {
-  const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32).replace(/-+$/, "");
-  return /^[a-z]/.test(slug) ? slug : `a-${slug}`.slice(0, 32).replace(/-+$/, "");
-};
-
 const emit = (value: unknown) => process.stdout.write(JSON.stringify(value) + "\n");
 
 type Handler = (args: string[], ctx: CommandContext) => Promise<unknown>;
@@ -35,6 +30,11 @@ function command(handler: Handler): Command {
       return 1;
     }
   };
+}
+
+function requireId(id: string | undefined): string {
+  if (!id) throw new Error("pass --id <request id> so the asset is recorded under the right id");
+  return id;
 }
 
 const num = (value: string | undefined) => (value === undefined ? undefined : Number(value));
@@ -55,7 +55,7 @@ function requestKind(value: string): AssetRequest["kind"] {
 function heygenCommand(deps: Deps, run: typeof findAsset): Command {
   return command(async (args, ctx) => {
     const { values, positionals: [kind, text] } = parse(args, { id: { type: "string" } }, 2);
-    const req = AssetRequestSchema.parse({ id: values.id ?? slugify(text), kind: requestKind(kind), description: text });
+    const req = AssetRequestSchema.parse({ id: requireId(values.id), kind: requestKind(kind), description: text });
     return addAsset(ctx.cwd, await run(deps.exec, ctx.cwd, ctx.env, { kind: req.kind, id: req.id, text }));
   });
 }
@@ -85,7 +85,7 @@ export function createCommands(deps: Deps): Record<string, Command> {
 
     logo: command(async (args, ctx) => {
       const { values, positionals: [domain] } = parse(args, { id: { type: "string" } }, 1);
-      return addAsset(ctx.cwd, await makeLogo(deps.exec, ctx.cwd, ctx.env, domain, values.id ?? slugify(domain)));
+      return addAsset(ctx.cwd, await makeLogo(deps.exec, ctx.cwd, ctx.env, domain, requireId(values.id)));
     }),
 
     find: heygenCommand(deps, findAsset),

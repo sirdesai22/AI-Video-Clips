@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { EXPRESSIONS, POSES, type Command, type CommandContext } from "../contract";
+import { EXPRESSIONS, POSES, type Command } from "../contract";
 import { CANVAS, num, type Pt } from "./svg";
 
 type Pose = (typeof POSES)[number];
@@ -65,8 +65,8 @@ const ZOOM_TABLE: Record<Zoom, { px: number; cells: (variants: Variant[]) => Cel
   },
 };
 
-const fail = (ctx: CommandContext, error: string): number => {
-  ctx.log(JSON.stringify({ error }));
+const fail = (error: string): number => {
+  process.stdout.write(JSON.stringify({ error }) + "\n");
   return 1;
 };
 
@@ -119,7 +119,7 @@ export const sheetCommand: Command = async (args, ctx) => {
   const all = args.includes("--all");
   const id = args.find((a) => !a.startsWith("--") && !values.has(a));
   const zoom = (option(args, "--zoom") ?? "full") as Zoom;
-  if ((!all && !id) || !ZOOMS.includes(zoom)) return fail(ctx, USAGE);
+  if ((!all && !id) || !ZOOMS.includes(zoom)) return fail(USAGE);
   const poses = list(option(args, "--pose"), POSES);
   const expressions = list(option(args, "--expression"), EXPRESSIONS);
 
@@ -133,9 +133,9 @@ export const sheetCommand: Command = async (args, ctx) => {
       return { id: cid, cells: variants.length ? ZOOM_TABLE[zoom].cells(variants) : [] };
     }));
   } catch (e) {
-    return fail(ctx, `no rendered characters found: ${(e as Error).message}`);
+    return fail(`no rendered characters found: ${(e as Error).message}`);
   }
-  if (sections.every((s) => s.cells.length === 0)) return fail(ctx, "no SVG variants found; run the character command first");
+  if (sections.every((s) => s.cells.length === 0)) return fail("no SVG variants found; run the character command first");
 
   const name = `${all ? "characters" : id}${zoom === "full" ? "" : `-${zoom}`}.png`;
   const out = path.resolve(ctx.cwd, "assets/_qa", name);
@@ -150,6 +150,6 @@ export const sheetCommand: Command = async (args, ctx) => {
     await browser.close();
   }
   const rel = path.relative(ctx.cwd, out).split(path.sep).join("/");
-  ctx.log(JSON.stringify({ sheet: rel, characters: ids, zoom, cells: sections.reduce((n, s) => n + s.cells.length, 0) }));
+  process.stdout.write(JSON.stringify({ sheet: rel, characters: ids, zoom, cells: sections.reduce((n, s) => n + s.cells.length, 0) }) + "\n");
   return 0;
 };

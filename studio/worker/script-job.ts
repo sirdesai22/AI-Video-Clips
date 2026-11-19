@@ -1,10 +1,11 @@
 import fs from "node:fs";
-import { addEvent, addScript, getScript, getVideo, settleStoppedScript, updateVideo } from "../lib/db";
+import { addEvent, addScript, addUsage, getScript, getVideo, settleStoppedScript, updateVideo } from "../lib/db";
 import { getRecipe, recipeText, type Recipe } from "../lib/recipes";
 import { renderPrompt } from "../lib/prompts";
 import { videoDir } from "../lib/paths";
 import { extractScript, scriptJsonSchema, SPOKEN_MAX_WORDS, validateScript, VOICE_RE, type Script } from "../lib/script-schema";
 import type { Job, ScriptPayload, Video } from "../lib/types";
+import { parseUsage, usageLine } from "../lib/usage";
 import { modelArgs, runClaude } from "./claude";
 
 export const SCRIPT_TIMEOUT_MS = 5 * 60 * 1000;
@@ -112,6 +113,7 @@ export function buildScriptPrompt(v: Video, previous: Script | null, note: strin
     angleRule: recipe.angles.length
       ? `exactly one of ${recipe.angles.join(", ")}.`
       : '"" (empty): this type has no angles.',
+    filmLanguage: renderPrompt("film-language", {}).trim(),
     recipeRules: recipeText(recipe.id, "script").trim(),
     knobs: knobLines(v, recipe),
     previous: prev,
@@ -135,6 +137,7 @@ export async function runScriptJob(job: Job, opts: { timeoutMs?: number } = {}):
   let errors: string[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     if (stopRequested()) return stopped();
+    addEvent(v.id, "log", `script attempt ${attempt + 1}: ${note ? "rewriting" : "writing"}${errors.length ? ", fixing the last attempt's problems" : ""}`);
     const r = await runClaude({
       cwd,
       prompt: buildScriptPrompt(v, previous, note ?? null, errors),
@@ -142,15 +145,26 @@ export async function runScriptJob(job: Job, opts: { timeoutMs?: number } = {}):
         "--allowedTools", "WebFetch,WebSearch", ...modelArgs()],
       timeoutMs: opts.timeoutMs ?? SCRIPT_TIMEOUT_MS,
       shouldStop: stopRequested,
+      onStderr: (line) => addEvent(v.id, "stderr", line),
     });
     if (r.stopped) return stopped();
-    if (r.timedOut) { errors = ["timed out"]; break; }
+    if (r.timedOut) {
+      errors = ["timed out"];
+      addEvent(v.id, "log", `script attempt ${attempt + 1} timed out`);
+      break;
+    }
     let parsed: Record<string, unknown> | null = null;
     try { parsed = JSON.parse(r.stdout.trim().split("\n").pop() ?? ""); } catch { parsed = null; }
     if (!parsed) {
       errors = [`no output (${r.stderr.slice(0, 300) || `exit ${r.code}`})`];
-      addEvent(v.id, "log", `script attempt ${attempt + 1} gave no parseable output`);
+      addEvent(v.id, "log", `script attempt ${attempt + 1} gave no parseable output (exit ${r.code})`);
+      if (r.stdout.trim()) addEvent(v.id, "raw", r.stdout.trim());
       continue;
+    }
+    const usage = parseUsage(parsed);
+    if (usage) {
+      addUsage(v.id, "script", null, usage);
+      addEvent(v.id, "result", `script attempt ${attempt + 1}: ${usageLine(usage)}`);
     }
     if (parsed.is_error) { errors = [String(parsed.result ?? "agent error")]; break; }
     const check = validateScript(extractScript(parsed), { format: v.format, recipe: getRecipe(v.recipe) });

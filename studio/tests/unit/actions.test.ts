@@ -149,7 +149,10 @@ describe("videoDetail", () => {
     const d = videoDetail(v.id)!;
     expect(d.script?.version).toBe(1);
     expect(d.scripts).toHaveLength(1);
-    expect(d.renders[0]).toEqual({ version: 1, url: `/api/media/${v.id}/v1.mp4`, posterUrl: `/api/media/${v.id}/v1.jpg`, durationS: 12 });
+    expect(d.renders[0]).toEqual({
+      version: 1, url: `/api/media/${v.id}/v1.mp4`, posterUrl: `/api/media/${v.id}/v1.jpg`, durationS: 12, costUsd: null, buildSeconds: null,
+    });
+    expect(d.usage).toBeNull();
     expect(videoDetail("missing")).toBeNull();
   });
 });

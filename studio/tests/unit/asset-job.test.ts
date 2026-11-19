@@ -196,3 +196,37 @@ describe("characterSpecs", () => {
     expect(characterSpecs(script)[0]).toMatchObject({ poses: ["stand"], expressions: ["neutral"] });
   });
 });
+
+describe("runAssetStage logging and cost", () => {
+  it("logs the agent's every line, hands over its cost, and logs the CLI calls", async () => {
+    fs.writeFileSync(path.join(dir, "SCRIPT.json"), "{}");
+    const base = agentWriting([{ kind: "background", id: "workshop-bg", description: "x", provider: "procedural", license: "none", status: "unavailable", reason: "offline" }]);
+    const lines = [
+      '{"type":"system","subtype":"init","session_id":"s"}',
+      '{"type":"assistant","message":{"content":[{"type":"text","text":"checking milo"}]}}',
+      '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"sheet ok"}]}}',
+      "stray line",
+      '{"type":"result","is_error":false,"result":"done","total_cost_usd":0.07,"duration_ms":2000,"num_turns":2,"usage":{"input_tokens":5,"output_tokens":6}}',
+    ];
+    const logged: [string, string | undefined][] = [];
+    const usage: unknown[] = [];
+    const out = await runAssetStage(video, castScript(), dir, {
+      runCli: fakeCli().runCli,
+      runAgent: async (o) => {
+        for (const l of lines) o.onLine?.(l);
+        o.onStderr?.("agent stderr");
+        return base(o);
+      },
+    }, { log: (line, kind) => logged.push([line, kind]), onUsage: (u) => usage.push(u) });
+    expect(out).toEqual({ ok: true, status: "ran" });
+    expect(usage).toEqual([{ costUsd: 0.07, durationMs: 2000, numTurns: 2, inputTokens: 5, outputTokens: 6, cacheReadTokens: 0, cacheCreationTokens: 0 }]);
+    const kinds = (k: string) => logged.filter(([, kind]) => kind === k).map(([t]) => t);
+    expect(kinds("agent")).toEqual(["checking milo"]);
+    expect(kinds("tool_result")).toContain("sheet ok");
+    expect(kinds("raw")).toEqual(["stray line"]);
+    expect(kinds("stderr")).toEqual(["agent stderr"]);
+    expect(kinds("system")).toHaveLength(1);
+    expect(kinds("tool")[0]).toMatch(/^\$ assets character assets\/_spec\//);
+    expect(logged.some(([t]) => t.startsWith("characters rendered: 2 of 2"))).toBe(true);
+  });
+});

@@ -8,9 +8,17 @@ export const EXPRESSIONS = ["neutral", "smile", "worried", "surprised", "determi
 export const HAIR_STYLES = ["bald", "buzz", "short", "side-part", "curly", "afro", "long", "ponytail"] as const;
 export const AGES = ["child", "teen", "adult", "senior"] as const;
 export const BUILDS = ["slim", "average", "sturdy"] as const;
-export const TOPS = ["tshirt", "shirt", "hoodie", "jacket", "sweater"] as const;
-export const BOTTOMS = ["trousers", "jeans", "shorts", "skirt"] as const;
-export const SHOES = ["sneakers", "boots", "dress", "sandals"] as const;
+export const TOPS = ["tshirt", "shirt", "hoodie", "jacket", "sweater", "kurta", "robe", "tunic", "bare"] as const;
+export const BOTTOMS = ["trousers", "jeans", "shorts", "skirt", "dhoti", "long-skirt"] as const;
+export const SHOES = ["sneakers", "boots", "dress", "sandals", "barefoot"] as const;
+export const HEADWEAR = ["none", "crown", "turban", "circlet"] as const;
+export const JEWELRY = ["none", "simple", "ornate"] as const;
+export const MARKS = ["none", "tilak", "bindi"] as const;
+
+/** Wardrobe that only exists in a contemporary or recent setting. A pre-modern world may not use it. */
+export const MODERN_TOPS: readonly string[] = ["tshirt", "shirt", "hoodie", "jacket", "sweater"];
+export const MODERN_BOTTOMS: readonly string[] = ["trousers", "jeans", "shorts"];
+export const MODERN_SHOES: readonly string[] = ["sneakers", "boots", "dress"];
 export const BEARDS = ["none", "stubble", "short", "full"] as const;
 export const PRESENTATIONS = ["feminine", "masculine", "neutral"] as const;
 
@@ -24,6 +32,12 @@ export const CastMemberSchema = z.object({
   hair: z.object({ style: z.enum(HAIR_STYLES), color: hex }),
   beard: z.enum(BEARDS).default("none"),
   glasses: z.boolean().default(false),
+  headwear: z.enum(HEADWEAR).default("none"),
+  jewelry: z.enum(JEWELRY).default("none"),
+  mark: z.enum(MARKS).default("none"),
+  halo: z.boolean().default(false),
+  /** The figure's canonical look in one sentence: skin, garments, headwear, held items, symbols. Not drawn; it steers QA and AI prompts. */
+  iconography: z.string().max(300).optional(),
   outfit: z.object({
     top: z.enum(TOPS),
     bottom: z.enum(BOTTOMS),

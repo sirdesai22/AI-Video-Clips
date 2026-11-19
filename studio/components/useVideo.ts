@@ -3,6 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { VideoDetail } from "@/lib/actions";
 import type { Video, VideoEvent } from "@/lib/types";
 
+// Far above any real build; only a guard against a runaway log eating the tab.
+const MAX_EVENTS = 50000;
+
 export function useVideo(id: string) {
   const [detail, setDetail] = useState<VideoDetail | null>(null);
   const [events, setEvents] = useState<VideoEvent[]>([]);
@@ -33,7 +36,7 @@ export function useVideo(id: string) {
       const fresh = evs.filter((e) => e.id > lastEventId.current);
       if (fresh.length) {
         lastEventId.current = fresh[fresh.length - 1].id;
-        setEvents((prev) => [...prev, ...fresh].slice(-800));
+        setEvents((prev) => [...prev, ...fresh].slice(-MAX_EVENTS));
       }
       setDetail((d) => (d ? { ...d, video } : d));
       const changed =

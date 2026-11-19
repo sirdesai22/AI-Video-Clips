@@ -34,12 +34,22 @@ test("reel: script → edit → approve → result → change", async ({ page })
     await noMusic.click();
     await expect(progress).toBeVisible({ timeout: 30_000 });
   }
+  // The loading screen shows the stage checklist and the live log while the fake build runs.
+  await expect(page.getByRole("list", { name: "Stages" })).toBeVisible();
+  await expect(page.getByRole("log", { name: "Full log" })).toContainText("build new");
   await expect(page.locator("video")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("link", { name: "Download" })).toHaveAttribute("href", /\/api\/media\/\w+\/v1\.mp4/);
+  const stats = page.getByRole("list", { name: "Cost and time" });
+  await expect(stats).toContainText(/Cost ≈ \$0\.\d\d \(est\.\)/);
+  await expect(stats).toContainText(/Made in (\d+s|\d+m \d+s)/);
+  await page.getByText("Full log", { exact: true }).click();
+  await expect(page.getByRole("log", { name: "Full log" })).toContainText("Generated 4.1s of speech");
 
   await page.getByPlaceholder(/slower ending/).fill("slower ending");
   await page.getByRole("button", { name: "Make this change" }).click();
   await expect(page.getByRole("link", { name: "Download" })).toHaveAttribute("href", /v2\.mp4/, { timeout: 60_000 });
+  await expect(page.getByRole("list", { name: "Cost and time" })).toContainText(/This version ≈ \$0\.\d\d \(est\.\)/);
+  await expect(page.getByRole("list", { name: "Cost and time" })).toContainText(/Total ≈ \$0\.\d\d incl\. script \(est\.\)/);
 });
 
 test("cast script shows a Cast panel and old scripts still render", async ({ page, request }) => {

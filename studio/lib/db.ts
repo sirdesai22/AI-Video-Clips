@@ -4,7 +4,8 @@ import path from "node:path";
 import { customAlphabet } from "nanoid";
 import { dbPath } from "./paths";
 import type {
-  EventKind, Format, Job, JobKind, RecipeId, Render, ScriptRow, Video, VideoEvent, VideoOptions, VideoStatus,
+  AgentUsage, EventKind, Format, Job, JobKind, RecipeId, Render, ScriptRow, UsageKind, UsageRow, Video, VideoEvent,
+  VideoOptions, VideoStatus,
 } from "./types";
 import { STOPPED_MESSAGE } from "./types";
 
@@ -39,6 +40,12 @@ export function getDb(): Database.Database {
       kind TEXT NOT NULL, text TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS events_video ON events (video_id, id);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS usage (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, video_id TEXT NOT NULL, kind TEXT NOT NULL, ref INTEGER,
+      cost_usd REAL NOT NULL, duration_ms INTEGER NOT NULL, num_turns INTEGER NOT NULL,
+      input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL,
+      cache_read_tokens INTEGER NOT NULL, cache_creation_tokens INTEGER NOT NULL, created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS usage_video ON usage (video_id);
   `);
   const cols = db.prepare(`PRAGMA table_info(videos)`).all() as { name: string }[];
   if (!cols.some((c) => c.name === "recipe")) {
@@ -53,6 +60,14 @@ export function getDb(): Database.Database {
   if (!cols.some((c) => c.name === "stop_requested")) {
     try {
       db.exec(`ALTER TABLE videos ADD COLUMN stop_requested INTEGER NOT NULL DEFAULT 0`);
+    } catch (e) {
+      if (!/duplicate column/i.test(String(e))) throw e;
+    }
+  }
+  const renderCols = db.prepare(`PRAGMA table_info(renders)`).all() as { name: string }[];
+  if (!renderCols.some((c) => c.name === "build_seconds")) {
+    try {
+      db.exec(`ALTER TABLE renders ADD COLUMN build_seconds REAL`);
     } catch (e) {
       if (!/duplicate column/i.test(String(e))) throw e;
     }
@@ -166,12 +181,14 @@ export function listScripts(videoId: string): Omit<ScriptRow, "script">[] {
     .map((r) => ({ videoId, version: r.version as number, note: (r.note as string) ?? null, createdAt: r.created_at as string }));
 }
 
-export function addRender(videoId: string, r: { path: string; posterPath: string | null; durationS: number }): number {
+export function addRender(
+  videoId: string, r: { path: string; posterPath: string | null; durationS: number; buildSeconds?: number | null },
+): number {
   const d = getDb();
   return d.transaction(() => {
     const next = ((d.prepare(`SELECT MAX(version) AS m FROM renders WHERE video_id = ?`).get(videoId) as Row).m as number ?? 0) + 1;
-    d.prepare(`INSERT INTO renders (video_id, version, path, poster_path, duration_s, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
-      .run(videoId, next, r.path, r.posterPath, r.durationS, now());
+    d.prepare(`INSERT INTO renders (video_id, version, path, poster_path, duration_s, build_seconds, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run(videoId, next, r.path, r.posterPath, r.durationS, r.buildSeconds ?? null, now());
     return next;
   }).immediate();
 }
@@ -179,7 +196,25 @@ export function addRender(videoId: string, r: { path: string; posterPath: string
 export function listRenders(videoId: string): Render[] {
   return (getDb().prepare(`SELECT * FROM renders WHERE video_id = ? ORDER BY version`).all(videoId) as Row[]).map((r) => ({
     videoId, version: r.version as number, path: r.path as string, posterPath: (r.poster_path as string) ?? null,
-    durationS: r.duration_s as number, createdAt: r.created_at as string,
+    durationS: r.duration_s as number, createdAt: r.created_at as string, buildSeconds: (r.build_seconds as number) ?? null,
+  }));
+}
+
+export function addUsage(videoId: string, kind: UsageKind, ref: number | null, u: AgentUsage): void {
+  getDb()
+    .prepare(`INSERT INTO usage (video_id, kind, ref, cost_usd, duration_ms, num_turns, input_tokens, output_tokens,
+              cache_read_tokens, cache_creation_tokens, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(videoId, kind, ref, u.costUsd, Math.round(u.durationMs), u.numTurns, u.inputTokens, u.outputTokens,
+      u.cacheReadTokens, u.cacheCreationTokens, now());
+}
+
+export function listUsage(videoId: string): UsageRow[] {
+  return (getDb().prepare(`SELECT * FROM usage WHERE video_id = ? ORDER BY id`).all(videoId) as Row[]).map((r) => ({
+    id: r.id as number, videoId, kind: r.kind as UsageKind, ref: (r.ref as number) ?? null,
+    costUsd: r.cost_usd as number, durationMs: r.duration_ms as number, numTurns: r.num_turns as number,
+    inputTokens: r.input_tokens as number, outputTokens: r.output_tokens as number,
+    cacheReadTokens: r.cache_read_tokens as number, cacheCreationTokens: r.cache_creation_tokens as number,
+    createdAt: r.created_at as string,
   }));
 }
 
@@ -242,8 +277,14 @@ export function markInterrupted(): number {
   return running.length;
 }
 
+export const EVENT_MAX_CHARS = 20000;
+
+/** Text past the cap is cut with an explicit marker saying how much, never silently. */
 export function addEvent(videoId: string, kind: EventKind, text: string): void {
-  getDb().prepare(`INSERT INTO events (video_id, ts, kind, text) VALUES (?, ?, ?, ?)`).run(videoId, now(), kind, text.slice(0, 4000));
+  const cut = text.length > EVENT_MAX_CHARS
+    ? `${text.slice(0, EVENT_MAX_CHARS)}\n… (${text.length - EVENT_MAX_CHARS} more chars)`
+    : text;
+  getDb().prepare(`INSERT INTO events (video_id, ts, kind, text) VALUES (?, ?, ?, ?)`).run(videoId, now(), kind, cut);
 }
 
 export function listEvents(videoId: string, afterId = 0, limit = 500): VideoEvent[] {

@@ -1,9 +1,14 @@
 {"type":"system","subtype":"init","cwd":"/x","session_id":"fake-session","tools":["Bash","Read"]}
+{"type":"system","subtype":"hook_started","hook_name":"SessionStart:startup","session_id":"fake-session"}
+{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"Voice first, then music."}]}}
 {"type":"assistant","message":{"content":[{"type":"text","text":"STAGE: voice\nRecording the narration."},{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"npx hyperframes tts \"Fifty-nine seconds.\" -v am_michael -o assets/voice/01.wav"}}]}}
 {"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"Generated 4.1s of speech"}]}}
 {"type":"assistant","message":{"content":[{"type":"text","text":"STAGE: music"}]}}
 {"type":"assistant","message":{"content":[{"type":"text","text":"STAGE: look"},{"type":"tool_use","id":"t2","name":"Write","input":{"file_path":"/x/project/SPEC.md","content":"..."}}]}}
-{"type":"assistant","message":{"content":[{"type":"text","text":"STAGE: scenes"},{"type":"tool_use","id":"t3","name":"Write","input":{"file_path":"/x/project/compositions/hook.html","content":"..."}}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"STAGE: scenes"},{"type":"tool_use","id":"t3","name":"Write","input":{"file_path":"/x/project/compositions/hook.html","content":"<div>hook</div>"}}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t3b","name":"Write","input":{"file_path":"/x/project/compositions/middle.html","content":"<div>middle</div>"}},{"type":"tool_use","id":"t3c","name":"Edit","input":{"file_path":"/x/project/compositions/hook.html","old_string":"hook","new_string":"hook!"}}]}}
 {"type":"assistant","message":{"content":[{"type":"tool_use","id":"t4","name":"Bash","input":{"command":"npx hyperframes check --json"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t4","content":[{"type":"text","text":"3 checks passed"}]}]}}
 {"type":"assistant","message":{"content":[{"type":"text","text":"STAGE: render"},{"type":"tool_use","id":"t5","name":"Bash","input":{"command":"npx hyperframes render --output renders/v1.mp4"}}]}}
-{"type":"result","subtype":"success","is_error":false,"result":"Rendered renders/v1.mp4","session_id":"fake-session"}
+npm warn deprecated: this line is not JSON
+{"type":"result","subtype":"success","is_error":false,"result":"Rendered renders/v1.mp4","session_id":"fake-session","total_cost_usd":0.3125,"duration_ms":93000,"num_turns":12,"usage":{"input_tokens":1200,"output_tokens":3400,"cache_read_input_tokens":50000,"cache_creation_input_tokens":8000}}

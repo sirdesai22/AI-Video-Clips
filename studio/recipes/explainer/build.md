@@ -1,4 +1,4 @@
-**Video type: Explainer.** Read `references/types/explainer.md` first, then `story.md`, `spec.md`, `film.md` ("Script and pacing"), `motion.md`, `sound.md` and `captions.md`. Vertical: also `references/types/vertical.md`.
+In `references/film.md`, use "Script and pacing".
 
 ### Concept into film
 - SCRIPT.json `concept` is approved: its device and form decide how the camera and the cuts carry the film. Keep one visual language that develops: one home stage, one carrier the eye follows from scene to scene.

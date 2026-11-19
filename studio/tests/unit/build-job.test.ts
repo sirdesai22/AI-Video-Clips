@@ -5,7 +5,7 @@ import path from "node:path";
 import * as db from "../../lib/db";
 import { projectDir, rendersDir } from "../../lib/paths";
 import { RECIPE_IDS, recipeText } from "../../lib/recipes";
-import { buildAction } from "../../lib/actions";
+import { buildAction, videoDetail } from "../../lib/actions";
 import { runBuildJob, prepareProject, buildPrompt, ALLOWED_TOOLS } from "../../worker/build-job";
 import { oneLine } from "../../worker/project";
 import { fakeCli } from "../fixtures/fake-asset-cli";
@@ -63,7 +63,7 @@ describe("prepareProject", () => {
     expect(brief).toContain(recipeText("explainer", "build").trim());
     expect(brief).toContain("Target length about 30 s (the approved script's total)");
     expect(brief).toContain("## Read before STAGE: voice");
-    expect(brief).toContain("- Storylines: 3");
+    expect(brief).toContain("## Approved concept");
     expect(brief).not.toMatch(/\{\{\w+\}\}/);
   });
 
@@ -98,7 +98,6 @@ describe("prepareProject", () => {
     expect(brief).toContain("`skipped (no narration)`");
     expect(brief).not.toContain("hyperframes tts");
     expect(brief).toContain("there is no narration, so no caption track");
-    expect(brief).toContain("- Storylines: 1 (short piece)");
     expect(brief).toContain("the music and the effects carry the piece");
     for (const hex of ["#F4EFE6", "#1B1B1F", "#D9481C"]) expect(brief).toContain(hex);
     expect(brief).not.toContain("- `references/types/vertical.md`");
@@ -143,10 +142,11 @@ describe("oneLine", () => {
 });
 
 describe("buildPrompt", () => {
-  it("restores the design and review passes", () => {
+  it("plans only the approved concept and keeps the review pass", () => {
     const v = readyVideo();
     const p = buildPrompt(v, script, "renders/v1.mp4");
-    expect(p).toContain("STORYLINES.md");
+    expect(p).toContain("Plan only the approved concept in SPEC.md");
+    expect(p).not.toContain("STORYLINES.md");
     expect(p).toContain("SPEC.md");
     expect(p).toContain("`npx hyperframes check --json`");
     expect(p).toContain("`npx hyperframes snapshot --review`");
@@ -155,7 +155,6 @@ describe("buildPrompt", () => {
     expect(p).toContain("Kokoro lines");
     expect(p).toContain("A film of several scenes uses 3–5 transition kinds");
     expect(p).toContain("uses only the transitions its beats cause");
-    expect(p).toContain("BRIEF.md's `Storylines:` line");
     expect(p).toContain("before STAGE: voice");
     expect(p).toContain("Place each hit while building scenes");
     for (const s of ["voice", "music", "look", "scenes", "check", "render"]) expect(p).toContain(`STAGE: ${s}`);
@@ -406,5 +405,103 @@ describe("stopping a build", () => {
     expect(db.getVideo(v.id)).toMatchObject({ status: "stopped", error: "Stopped by you", stopRequested: false });
     expect(db.listEvents(v.id).some((e) => e.kind === "error")).toBe(false);
     expect(fs.existsSync(path.join(projectDir(v.id), ".fake-calls.jsonl"))).toBe(false);
+  }, 30000);
+});
+
+describe("what a build records", () => {
+  const castScript = JSON.parse(fs.readFileSync(path.join(__dirname, "../fixtures/script-cast.json"), "utf8"));
+  const withScript = (s: object) => {
+    const v = db.createVideo({ format: "reel", input: "x", options: {} });
+    return db.updateVideo(v.id, { status: "queued", scriptVersion: db.addScript(v.id, s, null) });
+  };
+  const events = (id: string) => db.listEvents(id);
+
+  it("keeps everything the agent prints: results, system lines, thinking, stray output and stderr", async () => {
+    const v = readyVideo();
+    await runBuildJob(db.enqueueJob(v.id, "build", { mode: "new" }));
+    const ev = events(v.id);
+    const has = (kind: string, text: string) => ev.some((e) => e.kind === kind && e.text.includes(text));
+    expect(has("tool_result", "Generated 4.1s of speech")).toBe(true);
+    expect(has("tool_result", "3 checks passed")).toBe(true);
+    expect(has("system", "hook_started")).toBe(true);
+    expect(has("thinking", "Voice first")).toBe(true);
+    expect(has("raw", "npm warn deprecated")).toBe(true);
+    expect(has("stderr", "fake-claude: build warning")).toBe(true);
+    expect(has("agent", "Recording the narration")).toBe(true);
+    expect(has("result", "Rendered renders/v1.mp4")).toBe(true);
+    const write = ev.find((e) => e.kind === "tool" && e.text.startsWith("Write: /x/project/compositions/hook.html"))!;
+    expect(write.text).toContain("<div>hook</div>");
+    expect(ev.some((e) => e.kind === "log" && e.text === "assets skipped: nothing to make")).toBe(true);
+    expect(has("log", "build agent exited: code 0")).toBe(true);
+    expect(has("log", "render verified")).toBe(true);
+  });
+
+  it("records each agent run's cost and the wall-clock build time against the render version", async () => {
+    const v = withScript(castScript);
+    await runBuildJob(db.enqueueJob(v.id, "build", { mode: "new" }), { assetDeps: { runCli: fakeCli().runCli } });
+    const rows = db.listUsage(v.id);
+    expect(rows.map((r) => [r.kind, r.ref, r.costUsd])).toEqual([["assets", 1, 0.07], ["build", 1, 0.3125]]);
+    const d = videoDetail(v.id)!;
+    expect(d.renders[0].costUsd).toBeCloseTo(0.3825, 5);
+    expect(d.renders[0].buildSeconds).toBeGreaterThan(0);
+    expect(d.renders[0].buildSeconds).toBeLessThan(60);
+    expect(d.usage?.byKind.build).toMatchObject({ runs: 1, durationMs: 93000 });
+  });
+
+  it("logs the asset CLI calls and the asset agent's output", async () => {
+    const v = withScript(castScript);
+    await runBuildJob(db.enqueueJob(v.id, "build", { mode: "new" }), { assetDeps: { runCli: fakeCli().runCli } });
+    const ev = events(v.id);
+    expect(ev.some((e) => e.kind === "tool" && e.text.startsWith("$ assets character assets/_spec/"))).toBe(true);
+    expect(ev.some((e) => e.kind === "tool" && e.text === "$ assets sheet --all")).toBe(true);
+    expect(ev.some((e) => e.kind === "tool_result" && e.text.includes('"kind":"character"'))).toBe(true);
+    expect(ev.some((e) => e.kind === "tool_result" && e.text === "manifest ok")).toBe(true);
+    // one stderr line from the asset agent, one from the build agent
+    expect(ev.filter((e) => e.kind === "stderr" && e.text.startsWith("pid:"))).toHaveLength(2);
+    expect(ev.some((e) => e.kind === "result" && e.text.includes("Assets ready"))).toBe(true);
+  });
+
+  it("logs a failing asset CLI call's stderr and exit code", async () => {
+    process.env.FAKE_ASSETS = "none";
+    const v = withScript(castScript);
+    await runBuildJob(db.enqueueJob(v.id, "build", { mode: "new" }), { assetDeps: { runCli: fakeCli([castScript.cast[0].id]).runCli } });
+    const ev = events(v.id);
+    expect(ev.some((e) => e.kind === "stderr" && e.text === "kit exploded")).toBe(true);
+    expect(ev.some((e) => e.kind === "log" && e.text.includes("exited with code 1"))).toBe(true);
+  });
+
+  it("adds a revise's cost to the new version only, and a failed run's cost to the version it was making", async () => {
+    process.env.FAKE_FAIL = "1";
+    const v = readyVideo();
+    await runBuildJob(db.enqueueJob(v.id, "build", { mode: "new" }));
+    expect(db.listUsage(v.id).map((r) => [r.kind, r.ref, r.costUsd])).toEqual([["build", 1, 0.02]]);
+    delete process.env.FAKE_FAIL;
+    await runBuildJob(db.enqueueJob(v.id, "build", { mode: "retry" }));
+    await runBuildJob(db.enqueueJob(v.id, "build", { mode: "revise", request: "slower ending" }));
+    const d = videoDetail(v.id)!;
+    expect(d.renders.map((r) => [r.version, r.costUsd])).toEqual([[1, expect.closeTo(0.3325, 5)], [2, 0.3125]]);
+    expect(d.usage!.totalUsd).toBeCloseTo(0.6450, 5);
+  });
+
+  it("notes why assets were skipped on a revise", async () => {
+    const v = readyVideo();
+    await runBuildJob(db.enqueueJob(v.id, "build", { mode: "new" }));
+    await runBuildJob(db.enqueueJob(v.id, "build", { mode: "revise", request: "bigger" }));
+    expect(events(v.id).some((e) => e.text === "assets skipped: a revise keeps the existing assets")).toBe(true);
+  });
+
+  it("moves progress forward with the compositions written and never backwards", async () => {
+    process.env.FAKE_DELAY_MS = "120";
+    const v = readyVideo();
+    const seen: number[] = [];
+    const t = setInterval(() => seen.push(db.getVideo(v.id)!.progress), 20);
+    await runBuildJob(db.enqueueJob(v.id, "build", { mode: "new" }));
+    clearInterval(t);
+    seen.push(db.getVideo(v.id)!.progress);
+    expect(seen.every((p, i) => i === 0 || p >= seen[i - 1])).toBe(true);
+    // 2 of the 5 scenes written: 28 + floor(41 * 2 / 5)
+    expect(seen).toContain(44);
+    expect(seen.at(-1)).toBe(100);
+    expect(seen.slice(0, seen.indexOf(100)).every((p) => p < 100)).toBe(true);
   }, 30000);
 });

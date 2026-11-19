@@ -1,4 +1,4 @@
-**Video type: PR video.** Read `references/film.md` ("From a pull request") first, then `references/types/explainer.md`, `story.md`, `spec.md`, `motion.md`, `sound.md` and `captions.md`. Vertical: also `references/types/vertical.md`.
+In `references/film.md`, use "From a pull request".
 
 ### The code is in the script
 - Every hunk you show is in SCRIPT.json `visual`, copied from the PR's diff. Use those lines verbatim; never retype code from memory, extend a hunk, or invent lines around it.

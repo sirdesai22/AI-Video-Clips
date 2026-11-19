@@ -1,4 +1,4 @@
-**Video type: Motion graphic.** Read `references/film.md` ("Short motion pieces"), `motion.md`, `spec.md`, `sound.md`, and `references/types/data.md` for any number or chart. Vertical: also `references/types/vertical.md`. This is a short single-idea piece: the approved script is the story, so there is one storyline (the script's concept) and SPEC.md is short.
+Use "Short motion pieces" in `references/film.md` and keep SPEC.md short.
 
 ### No narration
 - No voice stage: there is no TTS for this video. `spoken` is empty by design.

@@ -2,9 +2,13 @@
 import { useState } from "react";
 import { BottomBar, Disclosure } from "./ui";
 import LogList from "./LogList";
+import type { VideoDetail } from "@/lib/actions";
+import { formatUsd } from "@/lib/usage";
 import { STOPPED_MESSAGE, type Video, type VideoEvent } from "@/lib/types";
 
-export default function FailedView({ video, events, onChange }: { video: Video; events: VideoEvent[]; onChange: () => Promise<void> }) {
+export default function FailedView({ video, events, usage, onChange }: {
+  video: Video; events: VideoEvent[]; usage?: VideoDetail["usage"]; onChange: () => Promise<void>;
+}) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const isScript = video.status === "script_failed";
@@ -34,7 +38,8 @@ export default function FailedView({ video, events, onChange }: { video: Video; 
       </h1>
       <p className="text-sm text-muted">{video.error ?? "Something went wrong."}</p>
       {!isScript && <p className="text-sm text-muted">{video.status === "stopped" ? "Resume" : "Retry"} picks up where it stopped; finished parts are kept.</p>}
-      <Disclosure summary="Show details"><LogList events={events} /></Disclosure>
+      {usage && <p className="text-sm text-muted">Spent so far ≈ {formatUsd(usage.totalUsd)} (est.)</p>}
+      <Disclosure summary="Full log"><LogList events={events} /></Disclosure>
       {msg && <p role="alert" className="text-sm text-danger">{msg}</p>}
       <BottomBar><button className="btn-primary" disabled={busy} onClick={retry}>{video.status === "stopped" ? "Resume" : scriptStopped ? "Write the script again" : "Try again"}</button></BottomBar>
     </div>

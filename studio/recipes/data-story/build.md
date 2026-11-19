@@ -1,4 +1,4 @@
-**Video type: Data story.** Read `references/types/data.md` first, then `story.md`, `spec.md`, `film.md` ("Script and pacing"; "Maps and real places" for any map), `motion.md`, `sound.md` and `captions.md`. Vertical: also `references/types/vertical.md`.
+In `references/film.md`, use "Script and pacing" and, for maps, "Maps and real places".
 
 ### The data
 - Every figure comes from SCRIPT.json (`onScreen`, `visual`, `claims`). Add no number, round no number differently, compute no new ratio.

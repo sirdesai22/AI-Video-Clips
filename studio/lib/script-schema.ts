@@ -3,7 +3,8 @@ import type { Recipe } from "./recipes";
 import type { Format } from "./types";
 import {
   AGES, ASSET_REQUEST_KINDS, AssetRequestSchema, BEARDS, BOTTOMS, BUILDS, CastMemberSchema, EXPRESSIONS,
-  HAIR_STYLES, POSES, PRESENTATIONS, SHOES, SceneCastSchema, TOPS,
+  HAIR_STYLES, HEADWEAR, JEWELRY, MARKS, MODERN_BOTTOMS, MODERN_SHOES, MODERN_TOPS, POSES, PRESENTATIONS, SHOES,
+  SceneCastSchema, TOPS,
 } from "../tools/assets/contract";
 
 export const SceneSchema = z.object({
@@ -41,6 +42,18 @@ export const ConceptSchema = z.object({
   spectacle: z.string().min(1),
 });
 
+export const PERIODS = ["pre-modern", "modern"] as const;
+
+/** The film's visual world, fixed before any person or picture is made. Scripts saved before it existed lack it. */
+export const WorldSchema = z.object({
+  period: z.enum(PERIODS),
+  setting: z.string().min(1).max(200),
+  tradition: z.string().min(1).max(240),
+  motifs: z.array(z.string().min(1).max(80)).min(2).max(8),
+  avoid: z.array(z.string().min(1).max(80)).max(8).default([]),
+  research: z.string().min(1).max(500),
+});
+
 export const ScriptSchema = z.object({
   title: z.string().min(1),
   idea: z.string().min(1),
@@ -48,6 +61,7 @@ export const ScriptSchema = z.object({
   voice: z.string().regex(VOICE_RE, "must be a Kokoro voice id like am_michael"),
   look: LookSchema,
   concept: ConceptSchema,
+  world: WorldSchema.optional(),
   estSeconds: z.number().positive(),
   cast: z.array(CastMemberSchema).max(MAX_CAST).default([]),
   assetRequests: z.array(AssetRequestSchema).max(MAX_ASSET_REQUESTS).default([]),
@@ -88,6 +102,22 @@ function castErrors(s: Script): string[] {
   return errors;
 }
 
+/** A pre-modern world has no jeans or sneakers: every person must wear something that world could make. */
+function worldErrors(s: Script): string[] {
+  if (s.world?.period !== "pre-modern") return [];
+  const errors: string[] = [];
+  const era = (list: readonly string[], modern: readonly string[]) => list.filter((x) => !modern.includes(x)).join(", ");
+  s.cast.forEach((c, i) => {
+    const at = `cast.${i}`;
+    if (MODERN_TOPS.includes(c.outfit.top)) errors.push(`${at}.outfit.top: "${c.outfit.top}" is modern clothing but the world is pre-modern; use one of ${era(TOPS, MODERN_TOPS)}`);
+    if (MODERN_BOTTOMS.includes(c.outfit.bottom)) errors.push(`${at}.outfit.bottom: "${c.outfit.bottom}" is modern clothing but the world is pre-modern; use one of ${era(BOTTOMS, MODERN_BOTTOMS)}`);
+    if (MODERN_SHOES.includes(c.outfit.shoes)) errors.push(`${at}.outfit.shoes: "${c.outfit.shoes}" is modern footwear but the world is pre-modern; use one of ${era(SHOES, MODERN_SHOES)}`);
+    if (c.glasses) errors.push(`${at}.glasses: no glasses in a pre-modern world`);
+    if (!c.iconography?.trim()) errors.push(`${at}.iconography: describe how "${c.id}" is traditionally shown (skin, garments, headwear, held objects, symbols) in one sentence`);
+  });
+  return errors;
+}
+
 export function validateScript(
   raw: unknown,
   ctx: { format: Format; recipe: Recipe },
@@ -120,7 +150,7 @@ export function validateScript(
     if (ow > lim.onScreenWords) errors.push(`scenes.${i}.onScreen: ${ow} words, max ${lim.onScreenWords}`);
     if (recipe.narration && norm(sc.onScreen) === norm(sc.spoken)) errors.push(`scenes.${i}.onScreen: must not repeat the spoken line`);
   });
-  errors.push(...castErrors(s));
+  errors.push(...castErrors(s), ...worldErrors(s));
   s.claims.forEach((c, i) => {
     if (c.sceneIndex >= s.scenes.length) errors.push(`claims.${i}.sceneIndex: no scene ${c.sceneIndex}`);
   });
@@ -135,6 +165,18 @@ const strictObject = (required: string[], properties: Record<string, unknown>) =
 const oneOf = (values: readonly string[]) => ({ type: "string", enum: [...values] }) as const;
 const hex6 = { type: "string", pattern: HEX6 } as const;
 
+const worldJsonSchema = strictObject(
+  ["period", "setting", "tradition", "motifs", "avoid", "research"],
+  {
+    period: oneOf(PERIODS),
+    setting: { type: "string" },
+    tradition: { type: "string" },
+    motifs: { type: "array", maxItems: 8, items: { type: "string" } },
+    avoid: { type: "array", maxItems: 8, items: { type: "string" } },
+    research: { type: "string" },
+  },
+);
+
 const castMemberJsonSchema = strictObject(
   ["id", "role", "age", "build", "skin", "hair", "outfit"],
   {
@@ -147,6 +189,11 @@ const castMemberJsonSchema = strictObject(
     hair: strictObject(["style", "color"], { style: oneOf(HAIR_STYLES), color: hex6 }),
     beard: oneOf(BEARDS),
     glasses: { type: "boolean" },
+    headwear: oneOf(HEADWEAR),
+    jewelry: oneOf(JEWELRY),
+    mark: oneOf(MARKS),
+    halo: { type: "boolean" },
+    iconography: { type: "string" },
     outfit: strictObject(
       ["top", "bottom", "shoes", "topColor", "bottomColor", "shoeColor"],
       { top: oneOf(TOPS), bottom: oneOf(BOTTOMS), shoes: oneOf(SHOES), topColor: hex6, bottomColor: hex6, shoeColor: hex6 },
@@ -166,7 +213,7 @@ const appearJsonSchema = strictObject(
 export const scriptJsonSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["title", "idea", "angle", "voice", "look", "concept", "estSeconds", "scenes", "sources", "claims"],
+  required: ["title", "idea", "angle", "voice", "look", "concept", "world", "estSeconds", "scenes", "sources", "claims"],
   properties: {
     title: { type: "string" },
     idea: { type: "string" },
@@ -192,6 +239,7 @@ export const scriptJsonSchema = {
       required: ["device", "form", "spectacle"],
       properties: { device: { type: "string" }, form: { type: "string" }, spectacle: { type: "string" } },
     },
+    world: worldJsonSchema,
     estSeconds: { type: "number" },
     cast: { type: "array", maxItems: MAX_CAST, items: castMemberJsonSchema },
     assetRequests: { type: "array", maxItems: MAX_ASSET_REQUESTS, items: assetRequestJsonSchema },

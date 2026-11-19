@@ -1,6 +1,8 @@
 import { getVideo, listEvents } from "@/lib/db";
 
 export const runtime = "nodejs";
+// A tick sends everything pending, a batch per message, so a burst or a replay of a long log is never cut at one page.
+const BATCH = 500;
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -15,13 +17,18 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       const tick = () => {
         const video = getVideo(id);
         if (!video) { clearInterval(timer); controller.close(); return; }
-        const events = listEvents(id, after);
-        if (events.length) after = events[events.length - 1].id;
         const vj = JSON.stringify(video);
-        if (events.length || vj !== lastVideo) {
-          lastVideo = vj;
-          controller.enqueue(enc.encode(`id: ${after}\ndata: ${JSON.stringify({ video, events })}\n\n`));
+        let sent = false;
+        for (;;) {
+          const events = listEvents(id, after, BATCH);
+          if (events.length) after = events[events.length - 1].id;
+          if (events.length || (!sent && vj !== lastVideo)) {
+            controller.enqueue(enc.encode(`id: ${after}\ndata: ${JSON.stringify({ video, events })}\n\n`));
+            sent = true;
+          }
+          if (events.length < BATCH) break;
         }
+        lastVideo = vj;
       };
       tick();
       timer = setInterval(tick, 1000);

@@ -71,6 +71,19 @@ function LookPanel({ look, concept, editing, onLook, onConcept }: {
   );
 }
 
+export function WorldPanel({ world }: { world: NonNullable<Script["world"]> }) {
+  return (
+    <section aria-label="World" className="card flex flex-col gap-2 text-sm">
+      <h2 className="text-base font-semibold">World</h2>
+      <p><span className="text-muted">{world.period === "pre-modern" ? "Pre-modern" : "Modern"}:</span> {world.setting}</p>
+      <p><span className="text-muted">Visual tradition:</span> {world.tradition}</p>
+      <p><span className="text-muted">Recurring objects:</span> {world.motifs.join(" · ")}</p>
+      {world.avoid.length > 0 && <p><span className="text-muted">Kept out:</span> {world.avoid.join(" · ")}</p>}
+      <p><span className="text-muted">Research:</span> {world.research}</p>
+    </section>
+  );
+}
+
 export function CastPanel({ cast }: { cast: Script["cast"] }) {
   return (
     <section aria-label="Cast" className="card flex flex-col gap-3">
@@ -81,7 +94,8 @@ export function CastPanel({ cast }: { cast: Script["cast"] }) {
             <span className="flex gap-1">
               {[c.skin, c.hair.color, c.outfit.topColor].map((color, i) => <Swatch key={i} color={color} />)}
             </span>
-            <span><span className="font-medium">{c.id}</span> <span className="text-muted">{c.role} · {c.age} · {c.build} · {c.presentation}</span></span>
+            <span><span className="font-medium">{c.id}</span> <span className="text-muted">{c.role} · {c.age} · {c.build} · {c.presentation}</span>
+              {c.iconography && <span className="block text-xs text-muted">{c.iconography}</span>}</span>
           </li>
         ))}
       </ul>
@@ -167,6 +181,8 @@ export default function ScriptReview({ detail, onChange }: { detail: VideoDetail
       {s.look && s.concept
         ? <LookPanel look={s.look} concept={s.concept} editing={editing} onLook={updateLook} onConcept={updateConcept} />
         : <p className="text-sm text-muted">No look saved for this script. Rewrite to get one, or Edit to add one.</p>}
+
+      {s.world ? <WorldPanel world={s.world} /> : null}
 
       {s.cast?.length ? <CastPanel cast={s.cast} /> : null}
 

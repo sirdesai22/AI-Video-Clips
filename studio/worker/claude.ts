@@ -2,7 +2,6 @@ import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
 import { agentPidFile, fixturesDir } from "../lib/paths";
-import { getSetting } from "../lib/db";
 
 export interface RunOptions {
   cwd: string;
@@ -11,6 +10,8 @@ export interface RunOptions {
   env?: Record<string, string>;
   timeoutMs: number;
   onLine?: (line: string) => void;
+  /** Called per stderr line as it arrives. */
+  onStderr?: (line: string) => void;
   /** Polled every 500 ms while the agent runs; true kills it and resolves with `stopped`. */
   shouldStop?: () => boolean;
 }
@@ -25,8 +26,7 @@ export function claudeCommand(): { cmd: string; preArgs: string[] } {
 }
 
 export function modelArgs(): string[] {
-  const m = getSetting("model");
-  return m ? ["--model", m] : [];
+  return ["--model", "sonnet", "--effort", "medium"];
 }
 
 /** Runs `claude -p <args>` with the prompt on stdin. Never rejects. */
@@ -36,6 +36,7 @@ export function runClaude(o: RunOptions): Promise<RunResult> {
     let stdout = "";
     let stderr = "";
     let buf = "";
+    let errBuf = "";
     let timedOut = false;
     let stopped = false;
     let done = false;
@@ -70,6 +71,9 @@ export function runClaude(o: RunOptions): Promise<RunResult> {
     const emit = (line: string) => {
       try { o.onLine?.(line); } catch (e) { stderr += `onLine error: ${String(e)}\n`; }
     };
+    const emitErr = (line: string) => {
+      try { o.onStderr?.(line); } catch (e) { stderr += `onStderr error: ${String(e)}\n`; }
+    };
 
     let exitCode: number | null = null;
     let graceTimer: NodeJS.Timeout | undefined;
@@ -85,6 +89,8 @@ export function runClaude(o: RunOptions): Promise<RunResult> {
       child.stderr?.destroy();
       if (buf.trim()) emit(buf.trim());
       buf = "";
+      if (errBuf.trim()) emitErr(errBuf.trim());
+      errBuf = "";
       resolve({ code: exitCode, timedOut, stopped, stdout, stderr });
     };
 
@@ -115,7 +121,16 @@ export function runClaude(o: RunOptions): Promise<RunResult> {
         if (line) emit(line);
       }
     });
-    child.stderr!.on("data", (s: string) => { stderr += s; });
+    child.stderr!.on("data", (s: string) => {
+      stderr += s;
+      errBuf += s;
+      let i: number;
+      while ((i = errBuf.indexOf("\n")) >= 0) {
+        const line = errBuf.slice(0, i).trim();
+        errBuf = errBuf.slice(i + 1);
+        if (line) emitErr(line);
+      }
+    });
     child.on("error", (err) => {
       stderr += String(err);
       finish();

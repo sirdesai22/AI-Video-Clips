@@ -4,7 +4,7 @@ import { BottomBar } from "./ui";
 import { AUTO_VOICE_LABEL, VOICES } from "./voices";
 
 type Heygen = "signed_in" | "signed_out" | "unknown";
-type Form = { defaultVoice: string; defaultFormat: string; model: string; assetAi: boolean };
+type Form = { defaultVoice: string; defaultFormat: string; assetAi: boolean };
 
 function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -16,7 +16,7 @@ function Labeled({ label, children }: { label: string; children: React.ReactNode
 }
 
 export default function SettingsForm() {
-  const [form, setForm] = useState<Form>({ defaultVoice: "", defaultFormat: "reel", model: "", assetAi: false });
+  const [form, setForm] = useState<Form>({ defaultVoice: "", defaultFormat: "reel", assetAi: false });
   const [heygen, setHeygen] = useState<Heygen | "checking">("checking");
   const [loadError, setLoadError] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -33,12 +33,12 @@ export default function SettingsForm() {
   useEffect(() => {
     fetch("/api/settings?heygen=0")
       .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
-      .then((d) => { setForm({ defaultVoice: d.defaultVoice ?? "", defaultFormat: d.defaultFormat, model: d.model, assetAi: !!d.assetAi }); setLoaded(true); })
+      .then((d) => { setForm({ defaultVoice: d.defaultVoice ?? "", defaultFormat: d.defaultFormat, assetAi: !!d.assetAi }); setLoaded(true); })
       .catch(() => setLoadError(true));
     void checkHeygen(false);
   }, []);
 
-  const set = (k: "defaultVoice" | "defaultFormat" | "model") => (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) =>
+  const set = (k: "defaultVoice" | "defaultFormat") => (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
   async function save() {
@@ -82,9 +82,6 @@ export default function SettingsForm() {
           <option value="">{AUTO_VOICE_LABEL}</option>
           {VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
         </select>
-      </Labeled>
-      <Labeled label="Claude model (blank = your Claude Code default)">
-        <input className="field" value={form.model} placeholder="e.g. sonnet" onChange={set("model")} />
       </Labeled>
       <label className="flex items-start gap-2.5">
         <input type="checkbox" className="mt-1" checked={form.assetAi} onChange={(e) => setForm((f) => ({ ...f, assetAi: e.target.checked }))} />

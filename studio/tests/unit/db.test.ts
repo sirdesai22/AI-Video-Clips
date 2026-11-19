@@ -124,6 +124,33 @@ describe("events and settings", () => {
     expect(db.listEvents(v.id, all[0].id).map((e) => e.text)).toEqual(["voice"]);
   });
 
+  it("replays more events than one page holds, in order, from any cursor", () => {
+    const v = db.createVideo({ format: "reel", input: "x", options: {} });
+    for (let i = 0; i < 1300; i++) db.addEvent(v.id, "log", `line ${i}`);
+    const page = db.listEvents(v.id);
+    expect(page).toHaveLength(500);
+    let after = 0;
+    const seen: string[] = [];
+    for (;;) {
+      const batch = db.listEvents(v.id, after);
+      if (!batch.length) break;
+      seen.push(...batch.map((e) => e.text));
+      after = batch[batch.length - 1].id;
+    }
+    expect(seen).toEqual(Array.from({ length: 1300 }, (_, i) => `line ${i}`));
+  });
+
+  it("keeps long event text whole up to the cap and marks what it cut", () => {
+    const v = db.createVideo({ format: "reel", input: "x", options: {} });
+    const fits = "a".repeat(db.EVENT_MAX_CHARS);
+    db.addEvent(v.id, "tool_result", fits);
+    db.addEvent(v.id, "tool_result", fits + "b".repeat(1234));
+    const [whole, cut] = db.listEvents(v.id);
+    expect(whole.text).toBe(fits);
+    expect(cut.text).toBe(`${fits}\n… (1234 more chars)`);
+    expect(cut.kind).toBe("tool_result");
+  });
+
   it("stores settings", () => {
     expect(db.getSetting("k")).toBeNull();
     db.setSetting("k", "v");

@@ -1,4 +1,4 @@
-**Video type: Product launch.** Read `references/types/launch.md` first, then `story.md`, `spec.md`, `look.md` ("From a brand"), `film.md` ("From a website"), `motion.md` and `sound.md`. Vertical: also `references/types/vertical.md`.
+Use "From a brand" in `references/look.md` and "From a website" in `references/film.md`.
 
 ### Capture the real site first
 - Run `npx hyperframes capture <url> --json` on the product URL from SCRIPT.json `sources` before writing SPEC.md. Open the screenshots and look at them before choosing anything.

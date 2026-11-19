@@ -2,11 +2,12 @@
 import { useState } from "react";
 import { BottomBar, Disclosure } from "./ui";
 import LogList from "./LogList";
+import { UsageBreakdown, UsageStats } from "./UsageStats";
 import type { VideoDetail } from "@/lib/actions";
 import type { VideoEvent } from "@/lib/types";
 
 export default function ResultView({ detail, events, onChange }: { detail: VideoDetail; events: VideoEvent[]; onChange: () => Promise<void> }) {
-  const { video, renders, script } = detail;
+  const { video, renders, script, usage } = detail;
   const [selected, setSelected] = useState<number | null>(null);
   const render = renders.find((r) => r.version === selected) ?? renders.at(-1);
   const [request, setRequest] = useState("");
@@ -72,6 +73,7 @@ export default function ResultView({ detail, events, onChange }: { detail: Video
         className={`rounded-2xl bg-black ${video.format === "reel" ? "mx-auto aspect-[9/16] w-full max-w-[360px]" : "aspect-video w-full md:w-[min(60vw,640px)]"}`} />
       <div className="flex min-w-0 flex-col gap-4">
         <h1 className="text-xl font-semibold">{video.title}</h1>
+        <UsageStats render={render} usage={usage} versions={renders.length} />
 
         <a className="btn-secondary text-center" href={render.url} download={fileName}>Download MP4</a>
         <button type="button" className="btn-secondary" disabled={exporting} onClick={() => exportTimeline(render.version)}>
@@ -103,10 +105,11 @@ export default function ResultView({ detail, events, onChange }: { detail: Video
             {script && (
               <ol className="list-decimal pl-5">{script.script.scenes.map((s, i) => <li key={i}>{s.spoken}</li>)}</ol>
             )}
+            {usage && <UsageBreakdown usage={usage} />}
             <button className="btn-secondary" onClick={openEditor}>Open in editor (on your Mac)</button>
-            <LogList events={events} />
           </div>
         </Disclosure>
+        <Disclosure summary="Full log"><LogList events={events} /></Disclosure>
       </div>
     </div>
   );

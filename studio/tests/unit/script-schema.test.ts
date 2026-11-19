@@ -124,9 +124,9 @@ describe("extractScript", () => {
 });
 
 describe("scriptJsonSchema", () => {
-  it("requires the same top-level keys as the zod schema", () => {
+  it("requires the same top-level keys as the zod schema, plus the world that only new scripts must carry", () => {
     expect(scriptJsonSchema.required).toEqual(
-      ["title", "idea", "angle", "voice", "look", "concept", "estSeconds", "scenes", "sources", "claims"],
+      ["title", "idea", "angle", "voice", "look", "concept", "world", "estSeconds", "scenes", "sources", "claims"],
     );
   });
 });
@@ -210,5 +210,62 @@ describe("cast and assets", () => {
     expect(scriptJsonSchema.required).not.toContain("cast");
     expect(Object.keys(scriptJsonSchema.properties)).toEqual(expect.arrayContaining(["cast", "assetRequests"]));
     expect(scriptJsonSchema.properties.scenes.items.properties.appear.type).toBe("array");
+  });
+});
+
+describe("world", () => {
+  const world = {
+    period: "pre-modern", setting: "Epic-age Ayodhya, palace and forest",
+    tradition: "Raja Ravi Varma oleographs with Pahari miniature flat colour",
+    motifs: ["bow", "crown", "lotus"], avoid: ["modern clothing"], research: "Popular iconography shows Rama with blue-grey skin, a crown and a bow.",
+  };
+  const ancient = () => {
+    const s = cloneCast();
+    s.world = world;
+    s.cast[0].outfit = { ...s.cast[0].outfit, top: "bare", bottom: "dhoti", shoes: "barefoot" };
+    s.cast[0].iconography = "Blue-grey skin, yellow dhoti, gold crown, bow in hand.";
+    s.cast[0].headwear = "crown";
+    s.cast.forEach((c: { glasses: boolean }) => { c.glasses = false; });
+    s.cast.slice(1).forEach((c: { outfit: object; iconography?: string }) => {
+      c.outfit = { top: "robe", bottom: "long-skirt", shoes: "sandals", topColor: "#E8B930", bottomColor: "#8C2F1B", shoeColor: "#5A3A22" };
+      c.iconography = "Court dress of the period.";
+    });
+    return s;
+  };
+  const errorsOf = (s: unknown) => {
+    const r = validateScript(s, "reel");
+    return r.ok ? [] : r.errors;
+  };
+
+  it("accepts an era-appropriate cast", () => {
+    expect(errorsOf(ancient())).toEqual([]);
+  });
+
+  it("rejects modern clothing, glasses and a missing iconography in a pre-modern world, naming what to use", () => {
+    const s = ancient();
+    Object.assign(s.cast[0].outfit, { top: "shirt", bottom: "trousers", shoes: "sneakers" });
+    s.cast[0].glasses = true;
+    delete s.cast[0].iconography;
+    const e = errorsOf(s).join("\n");
+    expect(e).toMatch(/cast\.0\.outfit\.top: "shirt" is modern clothing.*kurta, robe, tunic, bare/);
+    expect(e).toMatch(/cast\.0\.outfit\.bottom: "trousers".*dhoti/);
+    expect(e).toMatch(/cast\.0\.outfit\.shoes: "sneakers".*barefoot/);
+    expect(e).toMatch(/cast\.0\.glasses/);
+    expect(e).toMatch(/cast\.0\.iconography/);
+  });
+
+  it("lets a modern world keep modern clothes and skip the iconography", () => {
+    const s = cloneCast();
+    s.world = { ...world, period: "modern", setting: "A bike shop today" };
+    expect(errorsOf(s)).toEqual([]);
+  });
+
+  it("still accepts a script saved before worlds existed, and the JSON schema offers the new cast fields", () => {
+    expect(validateScript(castFixture, "reel").ok).toBe(true);
+    const member = scriptJsonSchema.properties.cast.items;
+    expect(member.properties.headwear.enum).toContain("crown");
+    expect(member.properties.outfit.properties.top.enum).toEqual(expect.arrayContaining(["kurta", "bare"]));
+    expect(member.required).not.toContain("headwear");
+    expect(scriptJsonSchema.properties.world.properties.period.enum).toEqual(["pre-modern", "modern"]);
   });
 });

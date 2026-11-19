@@ -4,11 +4,12 @@ import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { getSetting } from "../lib/db";
 import { assetCliPath, kokoroPython } from "../lib/paths";
+import { artPrompt } from "../lib/art-prompt";
 import { renderPrompt } from "../lib/prompts";
 import { parseStreamLine } from "../lib/stages";
 import type { Script } from "../lib/script-schema";
 import { CharacterAssetSchema, CharacterSpecSchema, type AssetManifest } from "../tools/assets/contract";
-import type { Video } from "../lib/types";
+import type { AgentUsage, EventKind, Video } from "../lib/types";
 import { modelArgs, runClaude } from "./claude";
 import { oneLine, readManifest } from "./project";
 
@@ -20,7 +21,8 @@ export interface AssetDeps {
   runCli: (args: string[], cwd: string, env: Record<string, string>) => Promise<CliResult>;
   runAgent: typeof runClaude;
 }
-export interface AssetOptions { timeoutMs?: number; log?: (line: string) => void; shouldStop?: () => boolean }
+type Log = (line: string, kind?: EventKind) => void;
+export interface AssetOptions { timeoutMs?: number; log?: Log; onUsage?: (u: AgentUsage) => void; shouldStop?: () => boolean }
 export type AssetOutcome =
   | { ok: true; status: "skipped-empty" | "skipped-unchanged" | "ran" }
   | { ok: false; error: string; stopped?: true };
@@ -43,7 +45,7 @@ const assetAiOn = () => getSetting("asset_ai") === "1";
 
 export function inputHash(script: Script, ai: boolean): string {
   return createHash("sha256")
-    .update(JSON.stringify({ cast: script.cast, assetRequests: script.assetRequests, ai }))
+    .update(JSON.stringify({ cast: script.cast, assetRequests: script.assetRequests, world: script.world, ai }))
     .digest("hex");
 }
 
@@ -77,12 +79,23 @@ const readHash = (dir: string) => { try { return fs.readFileSync(hashFile(dir), 
 function agentPrompt(script: Script, failed: string[], ai: boolean): string {
   const castLines = script.cast.map((c) => {
     const scenes = script.scenes.flatMap((sc, i) => (sc.appear.some((a) => a.ref === c.id) ? [i + 1] : []));
-    return `- \`${c.id}\`: ${oneLine(c.role, 80)}, ${c.age}, ${c.build}, ${c.presentation}; scenes ${scenes.join(", ")}`;
+    const dress = [c.outfit.top, c.outfit.bottom, c.outfit.shoes, c.headwear, c.jewelry !== "none" ? `${c.jewelry} jewelry` : "none",
+      c.mark, c.halo ? "halo" : "none"].filter((x) => x !== "none").join(", ");
+    const look = c.iconography ? `; should look like: ${oneLine(c.iconography, 300)}` : "";
+    return `- \`${c.id}\`: ${oneLine(c.role, 80)}, ${c.age}, ${c.build}, ${c.presentation}, skin ${c.skin}; wears ${dress}${look}; scenes ${scenes.join(", ")}`;
   });
-  const requestLines = script.assetRequests.map((r) => `- \`${r.id}\` (${r.kind}): ${oneLine(r.description, 200)}`);
+  const requestLines = script.assetRequests.map((r) =>
+    `- \`${r.id}\` (${r.kind}): ${oneLine(r.description, 200)}` +
+    (ai && r.kind !== "icon" && r.kind !== "logo" ? `\n  AI prompt if \`generate\` is needed: ${JSON.stringify(artPrompt(script, r))}` : ""));
+  const w = script.world;
+  const worldLines = w
+    ? `World: ${w.period}, ${oneLine(w.setting, 200)}. Tradition: ${oneLine(w.tradition, 240)}. Motifs: ${w.motifs.map((m) => oneLine(m, 80)).join("; ")}.` +
+      (w.avoid.length ? ` Avoid: ${w.avoid.map((m) => oneLine(m, 80)).join("; ")}.` : "") + "\n"
+    : "";
   return renderPrompt("assets", {
     cli: `npx tsx ${assetCliPath()}`,
     palette: `ground ${script.look.ground}, ink ${script.look.ink}, accent ${script.look.accent}`,
+    worldLines,
     castLines: castLines.length ? `Cast:\n${castLines.join("\n")}\n` : "No cast: skip the character QA.\n",
     failedLines: failed.length
       ? `\nThese characters failed to render and need attention first: ${failed.join("; ")}.\n`
@@ -94,8 +107,18 @@ function agentPrompt(script: Script, failed: string[], ai: boolean): string {
   });
 }
 
+/** Runs one asset CLI call and logs the command, its stdout and its stderr. */
+async function runLogged(deps: AssetDeps, args: string[], dir: string, env: Record<string, string>, log: Log): Promise<CliResult> {
+  log(`$ assets ${args.join(" ")}`, "tool");
+  const r = await deps.runCli(args, dir, env);
+  if (r.stdout.trim()) log(r.stdout.trim(), "tool_result");
+  if (r.stderr.trim()) log(r.stderr.trim(), "stderr");
+  if (r.code !== 0) log(`assets ${args[0]} exited with code ${r.code}`);
+  return r;
+}
+
 async function renderCharacters(
-  script: Script, dir: string, deps: AssetDeps, env: Record<string, string>, log: (l: string) => void,
+  script: Script, dir: string, deps: AssetDeps, env: Record<string, string>, log: Log,
   shouldStop: () => boolean,
 ): Promise<string[]> {
   const specDir = path.join(dir, "assets", "_spec");
@@ -105,7 +128,7 @@ async function renderCharacters(
     if (shouldStop()) return failed;
     const rel = `assets/_spec/${spec.id}.json`;
     fs.writeFileSync(path.join(dir, rel), JSON.stringify(spec, null, 2));
-    const r = await deps.runCli(["character", rel], dir, env);
+    const r = await runLogged(deps, ["character", rel], dir, env, log);
     let asset: unknown;
     try { asset = r.code === 0 ? JSON.parse(r.stdout) : null; } catch { asset = null; }
     const parsed = CharacterAssetSchema.safeParse(asset);
@@ -116,14 +139,14 @@ async function renderCharacters(
     }
     const assetRel = `assets/_spec/${spec.id}.asset.json`;
     fs.writeFileSync(path.join(dir, assetRel), JSON.stringify(parsed.data, null, 2));
-    const added = await deps.runCli(["manifest", "add", assetRel], dir, env);
+    const added = await runLogged(deps, ["manifest", "add", assetRel], dir, env, log);
     if (added.code !== 0) {
       failed.push(`${spec.id} (manifest add: ${oneLine(added.stderr || added.stdout, 160)})`);
       log(`character ${spec.id} could not be added to the manifest`);
     }
   }
   if (shouldStop()) return failed;
-  const sheet = await deps.runCli(["sheet", "--all"], dir, env);
+  const sheet = await runLogged(deps, ["sheet", "--all"], dir, env, log);
   if (sheet.code !== 0) log(`contact sheet failed: ${oneLine(sheet.stderr || sheet.stdout, 160)}`);
   return failed;
 }
@@ -159,6 +182,7 @@ export async function runAssetStage(
   const stoppedOutcome = { ok: false, error: "Stopped by you", stopped: true } as const;
   const failed = await renderCharacters(script, projectDir, d, env, log, shouldStop);
   if (shouldStop()) return stoppedOutcome;
+  log(`characters rendered: ${script.cast.length - failed.length} of ${script.cast.length}; starting the asset agent`);
 
   const timeoutMs = opts.timeoutMs ?? ASSET_TIMEOUT_MS;
   let agentError: string | null = null;
@@ -176,10 +200,11 @@ export async function runAssetStage(
     shouldStop,
     onLine: (line) => {
       const p = parseStreamLine(line);
-      for (const t of p.texts) log(t);
-      for (const t of p.tools) log(`→ ${t}`);
+      for (const e of p.entries) log(e.text, e.kind);
+      if (p.result?.usage) opts.onUsage?.(p.result.usage);
       if (p.result?.isError) agentError = p.result.text;
     },
+    onStderr: (line) => log(line, "stderr"),
   });
   if (r.stopped) return stoppedOutcome;
   if (r.timedOut) {

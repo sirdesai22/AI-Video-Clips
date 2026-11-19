@@ -15,7 +15,9 @@ describe("settings route", () => {
   it("round-trips assetAi and leaves other settings alone", async () => {
     await post({ model: "sonnet" });
     await post({ assetAi: true });
-    expect(await get()).toMatchObject({ assetAi: true, model: "sonnet" });
+    expect(await get()).toMatchObject({ assetAi: true });
+    expect(await get()).not.toHaveProperty("model");
+    expect(db.getSetting("model")).toBeNull();
     expect(db.getSetting("asset_ai")).toBe("1");
     await post({ assetAi: false });
     expect((await get()).assetAi).toBe(false);

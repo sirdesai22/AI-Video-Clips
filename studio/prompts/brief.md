@@ -6,7 +6,7 @@
 {{formatSafe}}
 
 ## The approved script
-- SCRIPT.json is APPROVED: build it without questions or stops. The design pass (STORYLINES.md, then SPEC.md) still happens, silently, as your build instructions say.
+- Build the approved SCRIPT.json without questions or stops.
 - {{spokenRule}}
 - Each scene's `onScreen` is shown verbatim; its `visual`, `motion`, `transition` and `block` are that scene's brief.
 - Facts on screen must match SCRIPT.json: add no number, round none differently, derive no new claim.
@@ -23,10 +23,12 @@ The hyperframes skill is in `.claude/skills/hyperframes/`. Read these from it:
 - {{paletteRule}}
 - SPEC.md's LOOK line uses these hexes. Turn the type direction into a face, weight, px size and tracking (bundled faces, or `@font-face` to a file in `assets/fonts/`), and the look into the rules of one medium with numbers (grain %, shadow offset/blur/opacity, stroke width). The accent is rationed: the keyword, the payoff, the last line.
 
-## Concept (the recommended storyline)
-- Storylines: {{storylines}}
+## Approved concept
 - device: {{device}} · form: {{form}}
 - Spectacle beat: {{spectacle}}. It happens once, at its scene, at full speed; give it its own frame range in SPEC.md's SHOTS. Everything else stays restrained so it lands.
+
+{{worldSection}}## Film language
+{{filmLanguage}}
 
 ## Voice
 {{voiceRule}}
@@ -43,6 +45,9 @@ The hyperframes skill is in `.claude/skills/hyperframes/`. Read these from it:
 - An asset marked `unavailable` is replaced by typography, a diagram or a registry block, never by improvised shapes.
 - Animate a character by swapping pose variants in place (same canvas, same anchor), or by rotating the named SVG groups around the pivots in `rig.json`. Place a variant by its `anchors`.
 - Keep each file's licence and credit with the project; show a credit on screen only if the manifest asks for one.
+
+## Ready-made parts
+- Before hand-building any named visual (a background, texture, transition, camera move, title or caption style), use the HyperFrames registry: `npx hyperframes catalog --query "<what the beat should do, in English>" --json`, then `npx hyperframes add <name> --json`. Take the largest unit that fits, then restyle it to the look's hexes and the world. `CATALOG.md`, when present, already lists the best fits per scene. Wire items as `.claude/skills/hyperframes-registry/references/wiring-blocks.md` and `wiring-components.md` say.
 
 ## Never (put these in SPEC.md's BANNED line)
 - a dark void with small things floating in it;

@@ -3,7 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { runClaude, claudeCommand, modelArgs } from "../../worker/claude";
-import { closeDb, setSetting } from "../../lib/db";
+import { closeDb } from "../../lib/db";
+import { fixturesDir } from "../../lib/paths";
 
 let dir: string;
 beforeEach(() => {
@@ -41,7 +42,7 @@ describe("runClaude", () => {
     });
     expect(r.code).toBe(0);
     expect(r.timedOut).toBe(false);
-    expect(lines).toHaveLength(9);
+    expect(lines).toHaveLength(fs.readFileSync(path.join(fixturesDir(), "build-stream.jsonl"), "utf8").split("\n").filter(Boolean).length);
     expect(fs.existsSync(render)).toBe(true);
   });
 
@@ -89,6 +90,25 @@ describe("runClaude", () => {
     expect(r.stopped).toBe(false);
   });
 
+  it("streams stderr lines as they arrive, including a last line without a newline", async () => {
+    const errs: string[] = [];
+    const r = await runClaude({
+      cwd: dir, prompt: "build", args: ["--output-format", "stream-json"], timeoutMs: 20000,
+      onStderr: (l) => errs.push(l),
+    });
+    expect(errs).toContain("fake-claude: build warning");
+    expect(errs.some((l) => l.startsWith("pid:"))).toBe(true);
+    expect(errs.join("\n")).toBe(r.stderr.trim());
+  });
+
+  it("survives an onStderr that throws", async () => {
+    const r = await runClaude({
+      cwd: dir, prompt: "build", args: ["--output-format", "stream-json"], timeoutMs: 20000,
+      onStderr: () => { throw new Error("boom"); },
+    });
+    expect(r.code).toBe(0);
+  });
+
   it("survives an onLine that throws", async () => {
     const r = await runClaude({
       cwd: dir, prompt: "build", args: ["--output-format", "stream-json"], timeoutMs: 20000,
@@ -106,9 +126,7 @@ describe("runClaude", () => {
 });
 
 describe("modelArgs", () => {
-  it("passes the model setting when set", () => {
-    expect(modelArgs()).toEqual([]);
-    setSetting("model", "sonnet");
-    expect(modelArgs()).toEqual(["--model", "sonnet"]);
+  it("always selects Sonnet with medium effort", () => {
+    expect(modelArgs()).toEqual(["--model", "sonnet", "--effort", "medium"]);
   });
 });

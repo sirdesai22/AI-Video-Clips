@@ -19,8 +19,14 @@ export default function VideoView({ id }: { id: string }) {
     case "interrupted":
     case "stopped":
     case "script_failed":
-      return <FailedView video={video} events={events} onChange={refresh} />;
-    default:
-      return <BuildProgress video={video} events={events} scenes={detail.script?.script.scenes.map((s) => s.onScreen) ?? []} />;
+      return <FailedView video={video} events={events} usage={detail.usage} onChange={refresh} />;
+    default: {
+      const script = detail.script?.script;
+      return (
+        <BuildProgress video={video} events={events} scenes={script?.scenes.map((s) => s.onScreen) ?? []}
+          hasAssets={script ? script.cast.length > 0 || script.assetRequests.length > 0 : true}
+          narrated={script ? script.scenes.some((s) => s.spoken.trim() !== "") : true} />
+      );
+    }
   }
 }

@@ -195,3 +195,49 @@ describe("runScriptJob", () => {
     });
   });
 });
+
+describe("what a script run records", () => {
+  const rows = (id: string) => db.listUsage(id).map((r) => [r.kind, r.ref, r.costUsd]);
+  const texts = (id: string, kind: string) => db.listEvents(id).filter((e) => e.kind === kind).map((e) => e.text);
+
+  it("records the script's cost, and each rewrite adds its own", async () => {
+    const v = newVideo();
+    await runScriptJob(db.enqueueJob(v.id, "script", {}));
+    expect(rows(v.id)).toEqual([["script", null, 0.05]]);
+    await runScriptJob(db.enqueueJob(v.id, "script", { note: "funnier" }));
+    expect(rows(v.id)).toEqual([["script", null, 0.05], ["script", null, 0.05]]);
+    expect(texts(v.id, "result")[0]).toMatch(/^script attempt 1: est\. \$0\.05 · 12s · 1 turns/);
+  });
+
+  it("counts an invalid attempt as spent too", async () => {
+    process.env.FAKE_INVALID = "once";
+    const v = newVideo();
+    await runScriptJob(db.enqueueJob(v.id, "script", {}));
+    expect(rows(v.id)).toHaveLength(2);
+  });
+
+  it("records a failed run's cost when the agent reported one", async () => {
+    process.env.FAKE_FAIL = "1";
+    const v = newVideo();
+    await runScriptJob(db.enqueueJob(v.id, "script", {}));
+    expect(rows(v.id)).toEqual([["script", null, 0.02]]);
+  });
+
+  it("logs the attempt, stderr, and unparseable output", async () => {
+    process.env.FAKE_GARBAGE = "1";
+    const v = newVideo();
+    await runScriptJob(db.enqueueJob(v.id, "script", {}));
+    const ev = db.listEvents(v.id);
+    expect(ev.some((e) => e.kind === "log" && e.text.startsWith("script attempt 1: writing"))).toBe(true);
+    expect(ev.some((e) => e.kind === "log" && e.text.startsWith("script attempt 2: writing, fixing"))).toBe(true);
+    expect(texts(v.id, "raw")).toEqual(["not json", "not json"]);
+    expect(texts(v.id, "stderr").some((t) => t.startsWith("pid:"))).toBe(true);
+    expect(db.listUsage(v.id)).toEqual([]);
+  });
+
+  it("logs the writer's stderr", async () => {
+    const v = newVideo();
+    await runScriptJob(db.enqueueJob(v.id, "script", {}));
+    expect(texts(v.id, "stderr")).toContain("fake-claude: script warning");
+  });
+});

@@ -1,10 +1,11 @@
 import { z } from "zod";
 import {
-  addScript, cancelQueuedJobs, enqueueJob, requestStop, settleStoppedScript, getScript, getSetting, getVideo, listRenders, listScripts, updateVideo, createVideo,
+  addScript, cancelQueuedJobs, enqueueJob, requestStop, settleStoppedScript, getScript, getSetting, getVideo, listRenders, listScripts, listUsage, updateVideo, createVideo,
 } from "./db";
 import { getRecipe, RECIPE_IDS } from "./recipes";
 import { LIMITS, validateScript, VOICE_RE, type Script } from "./script-schema";
 import { STOPPED_MESSAGE, type Video } from "./types";
+import { renderCost, summarizeUsage, type VideoUsage } from "./usage";
 
 export type ActionResult = { ok: true; video: Video } | { ok: false; error: string; status: number };
 const fail = (error: string, status: number): ActionResult => ({ ok: false, error, status });
@@ -129,13 +130,17 @@ export interface VideoDetail {
   video: Video;
   script: { version: number; script: Script; note: string | null } | null;
   scripts: { version: number; note: string | null; createdAt: string }[];
-  renders: { version: number; url: string; posterUrl: string | null; durationS: number }[];
+  /** costUsd (estimated, Claude only) and buildSeconds are null for versions made before they were recorded. */
+  renders: { version: number; url: string; posterUrl: string | null; durationS: number; costUsd: number | null; buildSeconds: number | null }[];
+  /** Null when nothing was recorded. */
+  usage: VideoUsage | null;
 }
 
 export function videoDetail(id: string): VideoDetail | null {
   const video = getVideo(id);
   if (!video) return null;
   const row = video.scriptVersion ? getScript(id, video.scriptVersion) : null;
+  const usage = listUsage(id);
   return {
     video,
     script: row ? { version: row.version, script: row.script as Script, note: row.note } : null,
@@ -145,6 +150,9 @@ export function videoDetail(id: string): VideoDetail | null {
       url: `/api/media/${id}/v${r.version}.mp4`,
       posterUrl: r.posterPath ? `/api/media/${id}/v${r.version}.jpg` : null,
       durationS: r.durationS,
+      costUsd: renderCost(usage, r.version),
+      buildSeconds: r.buildSeconds,
     })),
+    usage: summarizeUsage(usage),
   };
 }

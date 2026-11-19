@@ -1,4 +1,4 @@
-**Video type: Custom.** Follow the skill's general path: `SKILL.md` ("Work loop"), then `references/story.md`, `spec.md`, `look.md`, `film.md` ("Script and pacing"), `motion.md` and `sound.md`. Then read the type file closest to the idea (`references/types/explainer.md`, `launch.md`, `data.md`, `character.md`, `3d.md`) and borrow its shape. Vertical: also `references/types/vertical.md`.
+Use "Script and pacing" in `references/film.md`. Read the closest type file under `references/types/`: explainer, launch, data, character, or 3d.
 
 ### Concept into film
 - SCRIPT.json `concept` is approved: its device decides what the story is; its form decides how the camera and cuts carry it. Write SPEC.md from it.
@@ -31,6 +31,6 @@
 - Effects few and exact, each on a visible action: click (a real click), whoosh (a cut or a fast card), soft key tick (text typing on), pop (a badge or number landing), one riser into the spectacle. Rotate 2–3 takes; peaks one frame after the picture.
 
 ### Avoid
-- Everything in `spec.md` "BANNED by default" and `story.md` §8; add any new default you spot in review to SPEC.md's BANNED line and fix it.
+- Apply "BANNED by default" in `spec.md` and consult only §8 of `story.md` for additional visual tells. Add any new default you spot in review to SPEC.md's BANNED line and fix it.
 - Slides: scene after scene entering the same way, side-by-side panels standing in for a scene, bullets, three cards in a row.
 - Breathing or floating loops on titles; a frozen tail. End on a settled state, the last line held at least 2 s.

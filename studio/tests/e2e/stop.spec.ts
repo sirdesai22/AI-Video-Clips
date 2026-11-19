@@ -66,7 +66,7 @@ test("a stopped video offers Resume", async ({ page }) => {
   await page.goto("/v/stopdemo01");
   await expect(page.getByRole("heading", { name: "You stopped this video" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
-  await expect(page.getByText("Show details")).toBeVisible();
+  await expect(page.getByText("Full log")).toBeVisible();
 });
 
 test("Stop shows while a script is being written and asks about the script", async ({ page }) => {

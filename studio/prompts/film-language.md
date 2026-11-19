@@ -1,0 +1,8 @@
+- One world, one tradition: every person, prop, background and type belongs to the same visual language, drawn from the subject itself. Never a mix of unrelated styles, and never purple or blue gradients, neon or a dark void.
+- Every shot has a concrete object doing a verb (a hand lifts a bow, a lamp is lit). A shot that is only an icon, a card or a phrase is not done; write the object first.
+- Repeat the world's motifs as a thread through the film; a recurring object that changes meaning carries the story better than new decoration.
+- Camera is punctuation. Hold still while something moves or text is read. Use slow pushes, drifts and pans to carry the eye. Use a fast snap or slam only for the reveal, the number or the punchline, three times at most. Never push in on three shots in a row; follow a push with a pull-out, a pan or a cut to a different shot size.
+- Vary the rhythm by emotion: steady for plain telling, quicker only at the turn and the climax. The same move on every shot reads as a slideshow.
+- Open on a small concrete scene tied to the topic, not a title. Keep one running example. At most about a third of the shots are text-led.
+- Let key words land and hold at least a second; end on a subject's action or a settled world, not a centred quote card.
+- Sound lands on visible action; the music tempo sets the cuts.

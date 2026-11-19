@@ -83,12 +83,11 @@ export function buildBrief(v: Video, script: Script, renderRel: string): string 
     spectacle: oneLine(script.concept.spectacle),
   };
   const voice = VOICE_RE.test(script.voice) ? script.voice : FALLBACK_VOICE;
-  const short = recipe.id === "motion-graphic";
   const captions = captionsOn(v, recipe, { ...script, look });
   const owned = v.options.palette?.trim();
 
   const readList = [...new Set([
-    ...recipe.skillRefs,
+    ...recipe.skillRefs.filter((ref) => ref !== "references/story.md"),
     ...(reel ? ["references/types/vertical.md"] : []),
     ...(captions ? ["references/captions.md"] : []),
     "references/spec.md",
@@ -147,13 +146,21 @@ export function buildBrief(v: Video, script: Script, renderRel: string): string 
         levels,
       ].join("\n");
 
+  const world = script.world;
+  const worldSection = world
+    ? `## World (binding)\n- ${world.period === "pre-modern" ? "Pre-modern" : "Modern"}: ${oneLine(world.setting, 200)}.\n` +
+      `- Visual tradition: ${oneLine(world.tradition, 240)}. Every shot, texture and type choice follows it; the people and props in assets/ already do.\n` +
+      `- Recurring motifs: ${world.motifs.map((m) => oneLine(m, 80)).join("; ")}.\n` +
+      (world.avoid.length ? `- Add to SPEC.md's BANNED line: ${world.avoid.map((m) => oneLine(m, 80)).join("; ")}.\n` : "") +
+      "\n"
+    : "";
+
   return renderPrompt("brief", {
     formatName: reel ? "Reel (vertical 9:16)" : "Landscape (16:9)",
     width: String(size.width),
     height: String(size.height),
     recipeLabel: recipe.label,
     duration: `about ${Math.round(script.estSeconds)} s (the approved script's total)`,
-    storylines: short ? "1 (short piece)" : "3",
     formatSafe: reel
       ? "- Safe band: every word and the subject between 168 and 1330 px from the top; nothing in the top 168 px; below 1330 px only texture; no text under the right-hand action rail. Nothing read under 28 px; titles about 1.35× their landscape size. Frame 0 is the thumbnail: never black, never a logo alone."
       : "- All content inside the 90% action-safe box, every word inside the 80% title-safe box. Nothing read under 28 px. Frame 0 is the thumbnail: never black, never a logo alone.",
@@ -170,6 +177,8 @@ export function buildBrief(v: Video, script: Script, renderRel: string): string 
     voiceTone: look.voiceTone,
     musicMood: look.musicMood,
     paletteRule,
+    worldSection,
+    filmLanguage: renderPrompt("film-language", {}).trim(),
     device: concept.device,
     form: concept.form,
     spectacle: bare(concept.spectacle),
@@ -196,7 +205,8 @@ function assetLine(a: Asset, script: Script): string {
   if (a.kind === "character") {
     const scenes = script.scenes.flatMap((sc, i) => (sc.appear.some((x) => x.ref === a.id) ? [i + 1] : []));
     const variants = a.variants.map((v) => `${v.pose}/${v.expression}: \`${v.file.path}\``).join("; ");
-    return `- character \`${a.id}\` (${oneLine(a.spec.role, 80)}): ${variants}. Rig \`${a.rig}\`; anchors per variant in assets/manifest.json. Scenes: ${scenes.join(", ") || "none"}.`;
+    const look = a.spec.iconography ? ` Look: ${oneLine(a.spec.iconography, 300)}.` : "";
+    return `- character \`${a.id}\` (${oneLine(a.spec.role, 80)}): ${variants}. Rig \`${a.rig}\`; anchors per variant in assets/manifest.json. Scenes: ${scenes.join(", ") || "none"}.${look}`;
   }
   const what = a.status === "ready" && a.file
     ? `\`${a.file.path}\` (${a.file.width}x${a.file.height})`

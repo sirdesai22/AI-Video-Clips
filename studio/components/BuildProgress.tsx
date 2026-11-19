@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { Disclosure } from "./ui";
 import LogList from "./LogList";
-import { stageLabel } from "@/lib/stages";
+import { stageLabel, stageSteps, type Step } from "@/lib/stages";
+import { formatDuration } from "@/lib/usage";
 import type { Video, VideoEvent } from "@/lib/types";
 
 function StopControl({ video }: { video: Video }) {
@@ -44,42 +45,86 @@ function StopControl({ video }: { video: Video }) {
   );
 }
 
-export default function BuildProgress({ video, events, scenes }: { video: Video; events: VideoEvent[]; scenes: string[] }) {
+const CHIP: Record<Step["state"], string> = {
+  done: "border-line",
+  current: "border-accent bg-accent/10 font-semibold",
+  next: "border-dashed border-muted",
+  upcoming: "border-line text-muted opacity-70",
+  skipped: "border-line text-muted opacity-70",
+};
+
+function Mark({ state }: { state: Step["state"] }) {
+  if (state === "done") return <span aria-hidden className="text-accent">✓</span>;
+  if (state === "current") return <span aria-hidden className="inline-block h-3 w-3 rounded-full border-2 border-accent border-t-transparent motion-safe:animate-spin" />;
+  if (state === "skipped") return <span aria-hidden>–</span>;
+  return <span aria-hidden>{state === "next" ? "→" : "○"}</span>;
+}
+
+export function StageSteps({ steps }: { steps: Step[] }) {
+  return (
+    <ol aria-label="Stages" className="flex flex-wrap gap-2">
+      {steps.map((st) => (
+        <li key={st.key} aria-current={st.state === "current" ? "step" : undefined}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${CHIP[st.state]}`}>
+          <Mark state={st.state} />
+          <span>{st.label}</span>
+          <span className="sr-only">{st.state}</span>
+          {st.state === "skipped" && <span className="text-xs">skipped</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const firstLine = (t: string) => t.split("\n", 1)[0];
+
+export default function BuildProgress({ video, events, scenes, hasAssets, narrated }: {
+  video: Video; events: VideoEvent[]; scenes: string[]; hasAssets: boolean; narrated: boolean;
+}) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const started = new Date(video.updatedAt).getTime();
   const lastStart = events.findLast((e) => e.kind === "log" && e.text.startsWith("build "));
   const since = lastStart ? new Date(lastStart.ts).getTime() : started;
   const secs = Math.max(0, Math.round((now - since) / 1000));
-  const pct = video.status === "queued" ? 0 : video.progress;
+  const scripting = video.status === "scripting";
+  const pct = video.status === "queued" || scripting ? 0 : video.progress;
   const label = video.status === "queued" ? "Waiting for the previous video" :
-    video.status === "scripting" ? "Writing the script" : stageLabel(video.stage ?? "");
-  const r = 54;
-  const c = 2 * Math.PI * r;
+    scripting ? "Writing the script" : stageLabel(video.stage ?? "");
+  const steps = stageSteps({ status: video.status, stage: video.stage, hasAssets, narrated, events });
+  const next = steps.find((st) => st.state === "next");
+  const nextText = scripting ? "you review the script, then the video is built"
+    : !next ? null : next.key === "done" ? "finishing up" : stageLabel(next.key);
+  const lastTool = events.findLast((e) => e.kind === "tool");
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 py-6">
-      <svg width="160" height="160" viewBox="0 0 128 128" role="img" aria-label={`${pct}% done`}>
-        <circle cx="64" cy="64" r={r} fill="none" stroke="var(--color-line)" strokeWidth="10" />
-        <circle cx="64" cy="64" r={r} fill="none" stroke="var(--color-accent)" strokeWidth="10" strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} transform="rotate(-90 64 64)" />
-        <text x="64" y="70" textAnchor="middle" fontSize="22" fontWeight="600" fill="currentColor">{pct}%</text>
-      </svg>
-      <div className="text-center">
-        <p className="text-lg font-semibold">{label}…</p>
-        <p className="text-sm text-muted">{video.status === "queued" ? "" : `${Math.floor(secs / 60)}m ${secs % 60}s · `}You can close this page; we&apos;ll keep going.</p>
+    <div className="mx-auto flex max-w-3xl flex-col gap-5 py-6">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-lg font-semibold">{label}…</p>
+          <p className="text-lg font-semibold tabular-nums">{pct}%</p>
+        </div>
+        <div role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
+          className="h-3 w-full overflow-hidden rounded-full bg-line">
+          <div className="h-full rounded-full bg-accent transition-[width] duration-700" style={{ width: `${pct}%` }} />
+        </div>
+        <p className="text-sm text-muted">{video.status === "queued" ? "" : `${formatDuration(secs)} · `}You can close this page; we&apos;ll keep going.</p>
       </div>
       {(video.status === "queued" || video.status === "building" || video.status === "scripting") && <StopControl video={video} />}
-      <div className="w-full">
-        <Disclosure summary="Show details">
-          <div className="flex flex-col gap-3">
-            {scenes.length > 0 && (
-              <ol className="list-decimal pl-5 text-sm">{scenes.map((s, i) => <li key={i}>{s}</li>)}</ol>
-            )}
-            <LogList events={events} />
-          </div>
-        </Disclosure>
+      <div className="flex flex-col gap-2">
+        <StageSteps steps={steps} />
+        {nextText && <p className="text-sm"><span className="text-muted">Next:</span> {nextText}</p>}
       </div>
+      <p className="flex gap-2 text-sm" aria-label="Current action">
+        <span className="shrink-0 text-muted">Now:</span>
+        <span className="min-w-0 truncate font-mono text-xs leading-5" title={lastTool?.text}>{lastTool ? firstLine(lastTool.text) : label}</span>
+      </p>
+      <LogList events={events} />
+      {scenes.length > 0 && (
+        <Disclosure summary="Scenes">
+          <ol className="list-decimal pl-5 text-sm">{scenes.map((sc, i) => <li key={i}>{sc}</li>)}</ol>
+        </Disclosure>
+      )}
     </div>
   );
 }

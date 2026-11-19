@@ -11,6 +11,7 @@ export default function ResultView({ detail, events, onChange }: { detail: Video
   const render = renders.find((r) => r.version === selected) ?? renders.at(-1);
   const [request, setRequest] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   if (!render) return null;
   const fileName = `${(video.title ?? "video").replace(/[^\w-]+/g, "-").toLowerCase()}-v${render.version}.mp4`;
@@ -28,6 +29,28 @@ export default function ResultView({ detail, events, onChange }: { detail: Video
       setMsg("Couldn't reach the server. Try again.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function exportTimeline(version: number) {
+    setExporting(true);
+    setMsg("Preparing the editable timeline and media…");
+    try {
+      const response = await fetch(`/api/videos/${video.id}/export/${version}`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) {
+        setMsg(data.error ?? "Couldn't create the editable timeline.");
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = data.url;
+      link.download = "";
+      link.click();
+      setMsg("Extract the ZIP, then import timeline.otio in your editor.");
+    } catch {
+      setMsg("Couldn't create the editable timeline. Try again.");
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -50,14 +73,17 @@ export default function ResultView({ detail, events, onChange }: { detail: Video
       <div className="flex min-w-0 flex-col gap-4">
         <h1 className="text-xl font-semibold">{video.title}</h1>
 
-        <a className="btn-secondary text-center" href={render.url} download={fileName}>Download</a>
+        <a className="btn-secondary text-center" href={render.url} download={fileName}>Download MP4</a>
+        <button type="button" className="btn-secondary" disabled={exporting} onClick={() => exportTimeline(render.version)}>
+          {exporting ? "Preparing export…" : "Export editable timeline (.otio)"}
+        </button>
 
         <label className="flex flex-col gap-2">
           <span className="text-sm font-medium">Change something</span>
           <textarea className="field" rows={2} placeholder="e.g. slower ending, different music, bigger captions"
             value={request} onChange={(e) => setRequest(e.target.value)} />
         </label>
-        {msg && <p className="text-sm text-muted">{msg}</p>}
+        {msg && <p role="status" className="text-sm text-muted">{msg}</p>}
         <BottomBar>
           <button className="btn-primary" disabled={busy || request.trim().length < 3} onClick={revise}>
             {busy ? "Sending…" : "Make this change"}

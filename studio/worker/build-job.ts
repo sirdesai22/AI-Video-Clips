@@ -2,8 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { addEvent, addRender, getScript, getVideo, updateVideo } from "../lib/db";
+import { addEvent, addRender, getDb, getScript, getVideo, updateVideo } from "../lib/db";
 import { kokoroPython, rendersDir } from "../lib/paths";
+import { hasExportSource, saveExportSource } from "../lib/export-revision";
 import { renderPrompt } from "../lib/prompts";
 import { withLookDefaults } from "../lib/look-defaults";
 import { getRecipe } from "../lib/recipes";
@@ -48,8 +49,18 @@ export async function finalizeRender(videoId: string, renderPath: string): Promi
   try {
     await run("ffmpeg", ["-y", "-v", "error", "-ss", String(Math.min(1, durationS / 2)), "-i", renderPath, "-frames:v", "1", "-q:v", "3", poster]);
   } catch { /* poster is optional */ }
-  const version = addRender(videoId, { path: renderPath, posterPath: fs.existsSync(poster) ? poster : null, durationS });
-  updateVideo(videoId, { renderVersion: version });
+  const nextVersion = Number(path.basename(renderPath, ".mp4").slice(1));
+  if (Number.isSafeInteger(nextVersion) && nextVersion > 0) {
+    try {
+      await saveExportSource(videoId, nextVersion, { replaceUnpublished: true });
+    } catch {
+      addEvent(videoId, "log", "Could not save this version's source for editable export.");
+    }
+  }
+  getDb().transaction(() => {
+    const version = addRender(videoId, { path: renderPath, posterPath: fs.existsSync(poster) ? poster : null, durationS });
+    updateVideo(videoId, { renderVersion: version });
+  }).immediate();
   return true;
 }
 
@@ -89,6 +100,14 @@ export async function runBuildJob(
   updateVideo(v.id, { status: "building", stage: "starting", progress: 0, error: null });
   addEvent(v.id, "log", `build ${payload.mode} → ${renderRel}`);
   if (stopRequested()) return markStopped();
+
+  if (v.renderVersion && !await hasExportSource(v.id, v.renderVersion)) {
+    try {
+      await saveExportSource(v.id, v.renderVersion);
+    } catch {
+      addEvent(v.id, "log", "Could not save the previous version's source for editable export.");
+    }
+  }
 
   let cwd: string;
   try {
